@@ -15,14 +15,15 @@
 \label{sec:text-data}
 
 Nhóm dùng bộ dữ liệu \textbf{UIT-ViSpamReviews} (Van Dinh, Luu, Nguyen, \textit{Detecting Spam Reviews on Vietnamese E-commerce Websites},
-ACIIDS 2022; giấy phép CC BY-NC 4.0): \textbf{19\,870 review tiếng Việt} của các sản phẩm bán chạy trên các sàn thương mại điện tử lớn ở Việt Nam,
+ACIIDS 2022, giấy phép CC BY-NC 4.0): \textbf{19\,870 review tiếng Việt} của các sản phẩm bán chạy trên các sàn thương mại điện tử lớn ở Việt Nam,
 tác giả đã chia sẵn thành 14\,306 review train, 1590 review dev và 3974 review test. Mỗi dòng là một review với 4 cột (Bảng~\ref{tab:text-columns}).
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Các cột của dữ liệu}
 \label{tab:text-columns}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.0cm}}
 \toprule
 Cột & Kiểu dữ liệu & Giá trị & Ý nghĩa\\
@@ -35,12 +36,13 @@ Cột & Kiểu dữ liệu & Giá trị & Ý nghĩa\\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Ý nghĩa giá trị của hai cột nhãn (định nghĩa theo bài báo) và số review trong tập train}
 \label{tab:text-labels}
 \small
 \setlength{\tabcolsep}{4pt}
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{cc>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{6.6cm}rr}
 \toprule
 \texttt{Label} & \texttt{SpamLabel} & Tên & Định nghĩa & Số review & Tỷ lệ\\
@@ -65,45 +67,47 @@ có giám sát}, gồm hai tác vụ:
 \end{itemize}
 
 \textbf{Mẫu dữ liệu.} Bảng~\ref{tab:text-examples} là 2 review lấy ngẫu nhiên cho mỗi giá trị của \texttt{SpamLabel} trong tập train, giữ nguyên như trong file
-dữ liệu (dấu {\nl} là chỗ xuống dòng; review dài được cắt và đánh dấu \ldots).
+dữ liệu, kể cả các chỗ xuống dòng. Review dài được cắt và đánh dấu \ldots{} ở cuối.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Mẫu dữ liệu gốc: 2 review cho mỗi giá trị của \texttt{SpamLabel} (tập train)}
 \label{tab:text-examples}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\centering\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{9.6cm}>{\centering\arraybackslash}p{0.9cm}>{\centering\arraybackslash}p{1.8cm}}
 \toprule
 \texttt{Rating} & \texttt{Comment} & \texttt{Label} & \texttt{SpamLabel}\\
 \midrule
 5 & Chân cứng chắc. Nới ra thu vô được. Dễ lắp. Có điều giao lâu dễ sợ. Đúng 7 ngày & 0 & 0\\
-5 & *hình ảnh và video chỉ mang tính chất minh hoạ {\nl} Mặc dù nhận được hơi lâu nhưng rất hài lòng luôn, giá cả hợp lí, máy đổi màu đẹp kinh khủng, phun cũng khá ok \ldots & 0 & 0\\
+5 & *hình ảnh và video chỉ mang tính chất minh hoạ\newline Mặc dù nhận được hơi lâu nhưng rất hài lòng luôn, giá cả hợp lí, máy đổi màu đẹp kinh khủng, phun cũng khá ok \ldots & 0 & 0\\
 5 & Balo rất đẹp mọi người nên mua. Hài lòng với sản phẩm. Cất rồi nên lười đem ra chụp \emoji{1f933} & 1 & 1\\
-5 & Hướng dẫn nhận Bộ E-Voucher: {\nl} - Bước 1: Truy cập vào trang chủ ứng dụng Shopee > mục Shopee Mum’s Club {\nl} - Bước 2: Đăng ký trở thành thành viên của Shopee Mum’s Club. \ldots & 1 & 1\\
+5 & Hướng dẫn nhận Bộ E-Voucher:\newline - Bước 1: Truy cập vào trang chủ ứng dụng Shopee > mục Shopee Mum’s Club\newline - Bước 2: Đăng ký trở thành thành viên của Shopee Mum’s Club. \ldots & 1 & 1\\
 5 & Chảo nhìn rất đẹp, chắc chắn. Chưa sử dụng nên chưa đánh giá được thêm & 1 & 2\\
-5 & Đóng gói sản phẩm đẹp , kĩ càng {\nl} Giao hàng nhanh {\nl} Shipper thân thiện & 1 & 2\\
-5 & tất đẹp, chất lượng, mềmmmmmmmmmmmmm {\nl} kownsiskskiaowksnisjznxjxjnx\allowbreak isjsisijsjsisiajbsbzbxhhxhxhx\allowbreak hxjzjjzjzjzjsjkskskzjzj\ldots & 1 & 3\\
+5 & Đóng gói sản phẩm đẹp , kĩ càng\newline Giao hàng nhanh\newline Shipper thân thiện & 1 & 2\\
+5 & tất đẹp, chất lượng, mềmmmmmmmmmmmmm\newline kownsiskskiaowksnisjznxjxjnx\allowbreak isjsisijsjsisiajbsbzbxhhxhxhx\allowbreak hxjzjjzjzjzjsjkskskzjzj\ldots & 1 & 3\\
 5 & {\cjkfont 发表科学发表科学发表科学发表科学发表科学}\ldots & 1 & 3\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Nhận xét.} Mẫu dữ liệu cho thấy ngay độ khó của bài toán. Review SPAM-1 đầu tiên đọc như một lời khen bình thường; SPAM-2 nói về giao hàng
+\textbf{Nhận xét.} Mẫu dữ liệu cho thấy ngay độ khó của bài toán. Review SPAM-1 đầu tiên đọc như một lời khen bình thường. SPAM-2 nói về giao hàng
 hoặc thừa nhận chưa dùng sản phẩm, rất gần review thường. SPAM-3 dễ nhận ra nhất: chuỗi gõ bừa, chữ lặp, ký tự tiếng Trung. Ngoài từ ngữ,
 \emph{cách viết} (chữ lặp, emoji, xuống dòng, ký tự lạ) cũng mang thông tin.
 
 \subsection{Đặc điểm của văn bản tiếng Việt}
 \label{sec:text-units}
-Văn bản tiếng Việt có thể đếm theo ba đơn vị. Với ``Sản phẩm rất đẹp'': 16 \textbf{ký tự}; 4 \textbf{tiếng} (phần nằm giữa hai khoảng trắng: sản / phẩm / rất / đẹp);
+Văn bản tiếng Việt có thể đếm theo ba đơn vị. Với ``Sản phẩm rất đẹp'': 16 \textbf{ký tự}, 4 \textbf{tiếng} (phần nằm giữa hai khoảng trắng: sản / phẩm / rất / đẹp) và
 3 \textbf{từ} (đơn vị có nghĩa, gồm một hoặc nhiều tiếng: sản\_phẩm / rất / đẹp). Tách tiếng chỉ cần cắt theo khoảng trắng, còn tách từ cần công cụ
-riêng; nhóm dùng \textbf{underthesea}, các tiếng của một từ được nối bằng dấu \_. Công cụ được huấn luyện trên văn bản báo chí viết chuẩn, trong khi
+riêng. Nhóm dùng \textbf{underthesea}, các tiếng của một từ được nối bằng dấu \_. Công cụ được huấn luyện trên văn bản báo chí viết chuẩn, trong khi
 review mua hàng có lỗi gõ, viết tắt và viết không dấu, nên Bảng~\ref{tab:text-seg} thử nó trên review thật.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Tách từ 4 review của tập train}
 \label{tab:text-seg}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{7.0cm}>{\raggedright\arraybackslash}p{7.6cm}}
 \toprule
 Review & Kết quả tách từ\\
@@ -117,8 +121,8 @@ Chat luong san pham tuyet voi, dong goi san pham chac chan, ship nhanh. & Chat l
 \end{table}
 
 \textbf{Nhận xét.} Review viết chuẩn được tách đúng các từ ghép (chất\_lượng, tuyệt\_vời, đóng\_gói). Khi thiếu dấu câu, công cụ ghép sai qua ranh giới
-câu (``nhanh\_shop''); review thứ 3 có dấu phẩy nên được tách đúng, tức dấu câu giúp công cụ biết chỗ ngắt. Văn bản không dấu chỉ được tách một phần
-(``san\_pham'' được ghép nhưng ``chat luong'' thì không). Vì vậy tách từ có ích nhưng không hoàn hảo trên dữ liệu này; độ dài review được đo theo tiếng
+câu (``nhanh\_shop''). Review thứ 3 có dấu phẩy nên được tách đúng, tức dấu câu giúp công cụ biết chỗ ngắt. Văn bản không dấu chỉ được tách một phần
+(``san\_pham'' được ghép nhưng ``chat luong'' thì không). Vì vậy tách từ có ích nhưng không hoàn hảo trên dữ liệu này. Để không phụ thuộc vào lỗi của công cụ, độ dài review được đo theo tiếng
 để không phụ thuộc vào lỗi của công cụ.
 
 %======================================================================
@@ -129,11 +133,12 @@ câu (``nhanh\_shop''); review thứ 3 có dấu phẩy nên được tách đú
 Không cột nào thiếu giá trị, không review nào rỗng, số sao chỉ nhận giá trị 1 đến 5. Hai cột nhãn khớp hoàn toàn (Bảng~\ref{tab:text-consistency}):
 mọi review có \texttt{SpamLabel} = 0 đều có \texttt{Label} = 0 và ngược lại, nên tác vụ 1 chính là tác vụ 2 khi gộp ba loại spam thành một lớp.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Bảng chéo hai cột nhãn trên cả ba tập: không có dòng nào mâu thuẫn}
 \label{tab:text-consistency}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{lrr}
 \toprule
 \texttt{SpamLabel} & \texttt{Label} = 0 & \texttt{Label} = 1\\
@@ -146,9 +151,9 @@ mọi review có \texttt{SpamLabel} = 0 đều có \texttt{Label} = 0 và ngư�
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{text/text_01_split.png}
+\includegraphics[width=\textwidth]{text/text_01_split.png}
 \caption{Tỷ lệ các lớp trong ba tập train, dev và test.}
 \label{fig:text-split}
 \end{figure}
@@ -160,11 +165,12 @@ Ba tập có tỷ lệ các lớp gần như bằng nhau (Hình~\ref{fig:text-sp
 Hai review được xem là \textbf{cùng nội dung} nếu chúng giống nhau sau khi chuyển hết về chữ thường và gộp các khoảng trắng liên tiếp thành một, ví dụ
 ``Chất lượng ok'' và ``chất lượng ok'', hay ``Chuẩn'' và ``chuẩn''. Dấu câu vẫn được giữ, nên ``Ok!'' và ``ok'' là hai nội dung khác nhau.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Kết quả kiểm tra trùng lặp (cả ba tập)}
 \label{tab:text-dup}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{4.4cm}}
 \toprule
 Kiểm tra & Số lượng & Ví dụ\\
@@ -178,7 +184,7 @@ Review test có cùng nội dung với một review train & 41 (1.0\% tập test
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{7 nội dung bị gán nhãn khác nhau: số review theo tập và nhãn}
 \label{tab:text-conflicts}
@@ -204,21 +210,20 @@ sài ok & 0 & 1 SPAM-3 & 1 & 0\\
 cùng ``rất hài lòng'' nơi là review thường, nơi là SPAM-3 (Bảng~\ref{tab:text-conflicts}). Trong riêng tập train có 5 nội dung mâu thuẫn (in đậm, 11 review).
 41 review test trùng nội dung với train cũng là các câu ngắn như vậy, và 93\% trong số đó có cùng nhãn với bản ở train.
 
-\textbf{Quyết định:} loại 5 nội dung mâu thuẫn (11 review) khỏi tập train, vì không mô hình nào học được hai nhãn khác nhau cho cùng một câu; chỉ dùng mâu thuẫn
-bên trong train để không dùng nhãn của dev và test. Giữ các review lặp lại còn lại, vì đó là tần suất thật của các câu ngắn. Giữ nguyên tập test để so sánh được
-với bài báo; ảnh hưởng của 41 review trùng được đo ở bước đánh giá.
+\textbf{Quyết định:} loại 5 nội dung mâu thuẫn (11 review) khỏi tập train, vì không mô hình nào học được hai nhãn khác nhau cho cùng một câu.
 
 \subsection{Chuẩn hóa văn bản}
 \label{sec:text-normalize}
-Bảng~\ref{tab:text-steps} là các bước làm sạch, áp dụng độc lập cho từng review; Bảng~\ref{tab:text-before-after} là review thật trước và sau khi làm sạch.
+Bảng~\ref{tab:text-steps} là các bước làm sạch, áp dụng độc lập cho từng review. Bảng~\ref{tab:text-before-after} là review thật trước và sau khi làm sạch.
 Tách từ được chạy sau bước 3, khi văn bản còn dấu câu, vì dấu câu giúp công cụ biết chỗ ngắt: nếu bỏ dấu câu trước, ``Sản phẩm giá rẻ, shop đóng gói''
 bị ghép sai thành ``rẻ\_shop''.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Các bước chuẩn hóa văn bản}
 \label{tab:text-steps}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{c>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{9.8cm}}
 \toprule
 Bước & Làm gì & Vì sao\\
@@ -232,11 +237,12 @@ Bước & Làm gì & Vì sao\\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Review thật của tập train trước và sau khi làm sạch, tách từ}
 \label{tab:text-before-after}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{4.4cm}}
 \toprule
 Review gốc & Sau làm sạch & Sau tách từ\\
@@ -263,15 +269,15 @@ Okkkkkkkkkkkkkkk\ldots & okkkkkkkkkkkkkkk\ldots & (giữ nguyên)\\
           bị xóa ở bước 4 (``{\mathalpha 𝐆𝐈𝐀́}'' thành ``{\mathalpha 𝐆𝐈𝐀}''). Chỉ có 13 review như vậy, 12 là SPAM-3.
 \end{itemize}
 
-\textbf{Quyết định:} giữ 50 review rỗng; mô hình được cho thêm thông tin từ văn bản \emph{trước} bước 4: một dấu hiệu ``rỗng sau chuẩn hóa'' và các chuỗi ký tự
+\textbf{Quyết định:} giữ 50 review rỗng. Mô hình được cho thêm thông tin từ văn bản \emph{trước} bước 4: một dấu hiệu ``rỗng sau chuẩn hóa'' và các chuỗi ký tự
 còn giữ emoji, dấu câu, chữ lặp. Không xử lý riêng chữ kiểu font đặc biệt vì quá ít, và chữ lạ chính là dấu hiệu của SPAM-3.
 
 \subsection{Viết tắt và viết không dấu}
 \label{sec:text-spelling}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{text/text_02_abbreviations.png}
+\includegraphics[width=\textwidth]{text/text_02_abbreviations.png}
 \caption{Trái: 12 cách viết tắt phổ biến nhất (số review có chứa). Phải: tỷ lệ review có viết tắt theo lớp.}
 \label{fig:text-abbr}
 \end{figure}
@@ -281,14 +287,15 @@ còn giữ emoji, dấu câu, chữ lặp. Không xử lý riêng chữ kiểu f
 Review thường viết tắt nhiều nhất (26.6\%), review giả SPAM-1 ít nhất (9.2\%): review giả thường là văn mẫu viết sẵn, câu cú chuẩn hơn.
 
 \textbf{Viết không dấu.} 678 review (4.7\%) không có chữ có dấu nào. Để biết đó là tiếng Việt gõ không dấu hay thứ khác, ta lấy các tiếng xuất hiện ít nhất 20 lần
-trong review có dấu rồi bỏ dấu (``được'' thành ``duoc''); review có ít nhất một nửa số tiếng thuộc bộ này là tiếng Việt không dấu (Bảng~\ref{tab:text-nodiac}).
+trong review có dấu rồi bỏ dấu (``được'' thành ``duoc''). Review có ít nhất một nửa số tiếng thuộc bộ này là tiếng Việt không dấu (Bảng~\ref{tab:text-nodiac}).
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{678 review train không có chữ có dấu, chia theo nhóm}
 \label{tab:text-nodiac}
 \small
 \setlength{\tabcolsep}{4pt}
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}rrrrr>{\raggedright\arraybackslash}p{4.6cm}}
 \toprule
 Nhóm & NO-SPAM & SPAM-1 & SPAM-2 & SPAM-3 & Tổng & Ví dụ\\
@@ -310,18 +317,19 @@ Thay viết tắt bằng từ đầy đủ sẽ được thử như một phươ
 Từ các quan sát trên, nhóm định nghĩa 10 dấu hiệu (giá trị 0 hoặc 1) đo những thứ bước làm sạch xóa mất hoặc từ vựng không thấy được (Bảng~\ref{tab:text-signals}).
 Các ngưỡng (3 tiếng, 4 và 10 lần) do nhóm tự đặt sau khi đọc dữ liệu.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{10 dấu hiệu văn bản, ví dụ trong tập train và tỷ lệ review train có dấu hiệu}
 \label{tab:text-signals}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{9.6cm}r}
 \toprule
 Dấu hiệu & Ví dụ & \% train\\
 \midrule
 Tối đa 3 tiếng & Ngon nha & 6.5\\
 Rỗng sau làm sạch & \texttt{.......................}\ldots & 0.3\\
-Viết nhiều dòng & Đóng gói sản phẩm đẹp , kĩ càng {\nl} Giao hàng nhanh {\nl} Shipper thân thiện & 16.9\\
+Viết nhiều dòng & Đóng gói sản phẩm đẹp , kĩ càng\newline Giao hàng nhanh\newline Shipper thân thiện & 16.9\\
 Không có chữ có dấu & Tot, xai rat okie. Moi nguoi yen tam ve chat luong may nhe. & 4.7\\
 Có emoji & Ốp rất xinh, mua của shop khá nhiều lần rùi \emoji{1f60d}\emoji{1f60d} & 10.9\\
 Có đường link & Vô \textbf{https://shopee.vn/}\ldots{} mua kính đẹp nha các cậu \emoji{2764} & 0.9\\
@@ -341,75 +349,78 @@ Toàn bộ mục này dùng tập train (14\,306 review).
 \subsection{Các nhãn có cân bằng không?}
 \label{sec:text-eda-labels}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.7\textwidth]{text/text_03_labels.png}
-\caption{Phân bố nhãn trong tập train. Cứ 4 review có 1 spam; lớp hiếm nhất (SPAM-1) ít hơn NO-SPAM 54 lần.}
+\includegraphics[width=\textwidth]{text/text_03_labels.png}
+\caption{Phân bố nhãn trong tập train. Cứ 4 review có 1 spam, lớp hiếm nhất (SPAM-1) ít hơn NO-SPAM 54 lần.}
 \label{fig:text-labels}
 \end{figure}
 
 \textbf{Nhận xét.} Tác vụ 1 mất cân bằng vừa phải (26.0\% spam): một mô hình luôn đoán NO-SPAM đã đạt accuracy 74\% mà không tìm được spam nào.
 Tác vụ 2 mất cân bằng nặng: SPAM-1 chỉ có 195 review.
 
-\textbf{Quyết định:} không dùng accuracy làm thước đo chính mà dùng F1-macro; huấn luyện với trọng số lớp để lỗi ở lớp hiếm bị phạt nặng hơn.
+\textbf{Quyết định:} không dùng accuracy làm thước đo chính mà dùng F1-macro, và huấn luyện với trọng số lớp để lỗi ở lớp hiếm bị phạt nặng hơn.
 
 \subsection{Số sao có giúp nhận ra spam không?}
 \label{sec:text-eda-rating}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.72\textwidth]{text/text_06_rating_by_class.png}
-\caption{Trái: tỷ lệ spam ở mỗi mức sao. Phải: thành phần các lớp ở mỗi mức sao. Tỷ lệ spam tăng theo số sao, nhưng mức sao nào cũng có spam.}
+\includegraphics[width=\textwidth]{text/text_06_rating_by_class.png}
+\caption{Trái: phân bố số sao trong tập train. Giữa: tỷ lệ spam ở mỗi mức sao. Phải: thành phần các lớp ở mỗi mức sao.}
 \label{fig:text-rating-class}
 \end{figure}
 
-\textbf{Nhận xét.} Số sao lệch rất mạnh: 93.5\% review chấm 5 sao, chỉ 2.4\% chấm 1 hoặc 2 sao. Tỷ lệ spam cao hơn ở 4 và 5 sao (21\% và 27\%, chủ yếu
-do SPAM-3) nhưng 96\% spam và 93\% review thường đều là 5 sao: người viết spam cũng chấm điểm tối đa như mọi người.
+\textbf{Nhận xét.} Số sao lệch rất mạnh (Hình~\ref{fig:text-rating-class}, trái): 93.5\% review chấm 5 sao, chỉ 2.4\% chấm 1 hoặc 2 sao. Tỷ lệ spam cao hơn ở 4 và 5 sao
+(21\% và 27\%, chủ yếu do SPAM-3), nhưng không tăng đều theo số sao: 1 sao có 11.2\% spam, nhiều hơn 2 sao (7.9\%). Vì gần như mọi review đều 5 sao,
+96\% spam và 93\% review thường đều là 5 sao: người viết spam cũng chấm điểm tối đa như mọi người.
 
-\textbf{Quyết định:} số sao là đặc trưng yếu, thông tin chính phải đến từ văn bản. Vẫn thử số sao như đặc trưng phụ, mã hóa one-hot (5 cột 0/1) vì nó chỉ có 5 giá trị.
+\textbf{Quyết định:} số sao là đặc trưng yếu, thông tin chính phải đến từ văn bản. Vẫn thử số sao như đặc trưng phụ, mã hóa one-hot (5 cột 0/1, mỗi cột cho một mức sao) thay vì một cột số nguyên 1 đến 5.
+Với một cột số, mô hình tuyến tính chỉ có một trọng số nên ảnh hưởng của số sao buộc phải tăng đều từ 1 đến 5, trong khi tỷ lệ spam không tăng đều như vậy.
+One-hot cho mỗi mức sao một trọng số riêng.
 
 \subsection{Review dài bao nhiêu?}
 \label{sec:text-eda-length-hist}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.75\textwidth]{text/text_05_length_hist.png}
-\caption{Phân bố số tiếng mỗi review (sau làm sạch, mỗi cột rộng 2 tiếng).}
+\includegraphics[width=\textwidth]{text/text_05_length_hist.png}
+\caption{Phân bố số tiếng mỗi review sau làm sạch (mỗi cột rộng 2 tiếng, chia màu theo lớp). Đường chấm là trung vị.}
 \label{fig:text-length-hist}
 \end{figure}
 
-\textbf{Nhận xét.} Phân bố lệch phải: một nửa số review có tối đa 20 tiếng, 75\% có tối đa 34 tiếng, 99\% có tối đa 110 tiếng, dài nhất 188 tiếng.
-Có một bướu nhỏ quanh 60 đến 72 tiếng, nơi SPAM-3 chiếm 33\% (so với 17\% trên toàn tập train): đó là các tin quảng cáo và bài báo dài được dán vào.
+\textbf{Nhận xét.} Phân bố lệch phải (Hình~\ref{fig:text-length-hist}): một nửa số review có tối đa 20 tiếng, 75\% có tối đa 34 tiếng, 99\% có tối đa 110 tiếng, dài nhất 188 tiếng.
+Có một bướu nhỏ quanh 60 đến 72 tiếng, nơi phần màu cam (SPAM-3) dày hẳn lên: SPAM-3 chiếm 33\% các review ở khoảng này, so với 17\% trên toàn tập train: đó là các tin quảng cáo và bài báo dài được dán vào.
 Nhiều bài trong số đó dài đúng 300 ký tự và bị cắt giữa chữ, ví dụ một tin quảng cáo vay vốn kết thúc bằng ``\ldots kể từ ngày giải ngâ''. Tập train có 262 review
-dài đúng 300 ký tự (74\% là SPAM-3): dữ liệu bị cắt khi thu thập, đây là đặc điểm của cách thu thập chứ không phải của spam.
+dài đúng 300 ký tự (74\% là SPAM-3). Dữ liệu bị cắt khi thu thập, đây là đặc điểm của cách thu thập chứ không phải của spam.
 
 \textbf{Quyết định:} dùng độ dài làm đặc trưng phụ dưới dạng $\log(1+\text{số tiếng})$, để vài review rất dài không lấn át các review khác. Không dùng ``dài đúng 300 ký tự''.
 
 \subsection{Độ dài review có khác nhau giữa các lớp không?}
 \label{sec:text-eda-length}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.7\textwidth]{text/text_07_length_box.png}
+\includegraphics[width=\textwidth]{text/text_07_length_box.png}
 \caption{Số tiếng mỗi review theo lớp. Đường liền là trung vị, đường nét đứt là trung bình, mỗi chấm là một review ngoại lai.}
 \label{fig:text-length-box}
 \end{figure}
 
-\textbf{Nhận xét.}
+\textbf{Nhận xét} (Hình~\ref{fig:text-length-box}).
 \begin{itemize}[leftmargin=1.2cm]
     \item \textbf{Review giả SPAM-1 dài nhất} (trung vị 50 tiếng, gấp 2.5 lần review thường): lời khen phóng đại và văn mẫu thường dài dòng.
     \item \textbf{SPAM-3 trải rộng nhất}, trung vị chỉ 11 tiếng: lớp này trộn cả review rỗng, vài tiếng vô nghĩa lẫn tin quảng cáo dài.
     \item Review thường cũng có nhiều review rất dài, và các hộp chồng lên nhau nhiều: không ngưỡng độ dài nào tách được các lớp.
 \end{itemize}
 
-\textbf{Quyết định:} không lọc spam bằng ngưỡng độ dài; ngoài $\log(1+\text{số tiếng})$, thêm dấu hiệu ``tối đa 3 tiếng'' cho phần dưới của hộp SPAM-3.
+\textbf{Quyết định:} không lọc spam bằng một ngưỡng độ dài. Độ dài chỉ vào mô hình như một đặc trưng phụ bên cạnh văn bản.
 
 \subsection{Dấu hiệu cách viết nào phân biệt các lớp?}
 \label{sec:text-eda-signals}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.72\textwidth]{text/text_08_signals.png}
+\includegraphics[width=\textwidth]{text/text_08_signals.png}
 \caption{Tỷ lệ review của mỗi lớp có từng dấu hiệu (mục~\ref{sec:text-signal-def}). Dòng có màu khác nhau rõ giữa các cột là dấu hiệu hữu ích.}
 \label{fig:text-signals}
 \end{figure}
@@ -419,23 +430,23 @@ lặp chữ từ 10 lần (13.2\% so với 0.2\%), có link (4.6\% so với 0.1\
 độ dài nhận thưởng. SPAM-1 nổi bật theo cách khác: viết nhiều dòng (39.5\% so với 14.9\%), có emoji (18.5\% so với 10.3\%) và ít viết tắt (9.2\% so với 26.6\%),
 đúng đặc điểm của văn mẫu dài trình bày đẹp. Chữ số xuất hiện đều ở mọi lớp (23 đến 30\%).
 
-\textbf{Quyết định:} giữ 9 dấu hiệu làm đặc trưng phụ, bỏ ``có chữ số''. Thêm n-gram ký tự trên văn bản chưa bỏ ký hiệu để bắt chữ lặp, emoji và chuỗi gõ bừa.
+\textbf{Quyết định:} giữ 9 dấu hiệu làm đặc trưng phụ, bỏ ``có chữ số''.
 
 \subsection{Review nói về điều gì?}
 \label{sec:text-eda-topics}
 Để kiểm tra định nghĩa của SPAM-2 (chỉ nói về shop, giao hàng), mỗi review được đánh dấu theo các nhóm chủ đề bằng danh sách từ khóa do nhóm lập, ví dụ
 nhóm ``giao hàng, đóng gói'' (\textit{giao hàng, ship, shipper, đóng gói, vận chuyển, \ldots}) và nhóm ``chưa dùng, chưa biết'' (\textit{chưa dùng, chưa sử dụng, chưa biết, \ldots}).
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.75\textwidth]{text/text_09_topics.png}
-\caption{Tỷ lệ review của mỗi lớp nhắc đến từng chủ đề. 69\% SPAM-2 nói về giao hàng hoặc đóng gói; 21\% nói ``chưa dùng, chưa biết'', so với 0 đến 2\% ở các lớp khác.}
+\includegraphics[width=\textwidth]{text/text_09_topics.png}
+\caption{Tỷ lệ review của mỗi lớp nhắc đến từng chủ đề. 69\% SPAM-2 nói về giao hàng hoặc đóng gói, 21\% nói ``chưa dùng, chưa biết'', so với 0 đến 2\% ở các lớp khác.}
 \label{fig:text-topics}
 \end{figure}
 
 \textbf{Nhận xét.} Dữ liệu xác nhận định nghĩa SPAM-2: 54\% SPAM-2 nói về giao hàng hoặc shop mà không nhắc sản phẩm, và người viết thường chưa dùng sản phẩm
 (``Giao hàng hơi lâu. Hàng đóng gói đầy đủ chắc chắn. Chưa sd nên chưa biết mùi vị như nào''). Tuy nhiên \textbf{31\% review thường cũng chỉ nói về giao hàng
-hoặc shop}, nên ranh giới SPAM-2 và NO-SPAM rất mờ. SPAM-1 nhắc nhiều chủ đề cùng lúc (văn mẫu cảm ơn tất cả mọi người); SPAM-3 thấp ở mọi chủ đề vì không phải review mua hàng.
+hoặc shop}, nên ranh giới SPAM-2 và NO-SPAM rất mờ. SPAM-1 nhắc nhiều chủ đề cùng lúc (văn mẫu cảm ơn tất cả mọi người). SPAM-3 thấp ở mọi chủ đề vì không phải review mua hàng.
 
 \textbf{Quyết định:} không thêm cờ chủ đề làm đặc trưng, vì các cụm như ``giao hàng'', ``chưa dùng'' đã có trong biểu diễn n-gram và mô hình tự học trọng số cho chúng.
 Cần dùng cả cặp từ (2-gram) để bắt được ``chưa dùng''. Dự kiến SPAM-2 sẽ là nguồn lỗi chính.
@@ -443,19 +454,23 @@ Cần dùng cả cặp từ (2-gram) để bắt được ``chưa dùng''. Dự 
 \subsection{Bộ từ vựng phân bố thế nào?}
 \label{sec:text-vocab}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{text/text_10_vocabulary.png}
-\caption{Trái: 20 từ phổ biến nhất có trong bao nhiêu \% số review. Phải: các từ chia theo số review chứa chúng; cột xám là \% số từ khác nhau, cột xanh là \% tổng số lần xuất hiện.}
+\includegraphics[width=\textwidth]{text/text_10_vocabulary.png}
+\caption{Trái: 20 từ phổ biến nhất, mỗi thanh là \% số review có chứa từ đó. Phải: mỗi từ của bộ từ vựng được xếp vào một nhóm theo số review chứa nó
+(nhóm ``1'': từ chỉ có trong đúng 1 review, nhóm ``3 đến 5'': từ có trong 3 đến 5 review, \ldots). Với mỗi nhóm, cột xám là \% số từ khác nhau của bộ từ vựng
+thuộc nhóm đó, cột xanh là \% tổng số lần xuất hiện của mọi từ mà các từ trong nhóm đóng góp.}
 \label{fig:text-vocab}
 \end{figure}
 
-\textbf{Nhận xét.} Đếm theo tiếng, tập train có 12\,307 tiếng khác nhau; đếm theo từ có 20\,412 từ, một nửa là từ ghép. Các từ phổ biến nhất mô tả trải nghiệm
+\textbf{Nhận xét.} Đếm theo tiếng, tập train có 12\,307 tiếng khác nhau, còn đếm theo từ có 20\,412 từ, một nửa là từ ghép. Các từ phổ biến nhất mô tả trải nghiệm
 mua hàng chung (``hàng'' có trong 41\% số review, ``giao'' trong 32\%), nên gần như không giúp phân biệt các review. Ở đầu kia, \textbf{67\% số từ chỉ có trong
 1 review nhưng chỉ chiếm 4.6\% số lần xuất hiện}: đó là chuỗi gõ bừa, chữ lặp và cả các lỗi ghép của công cụ tách từ (``nhỏ\_nha'', ``bàn\_mng'').
 
-\textbf{Quyết định:} biểu diễn văn bản bằng TF-IDF, vì idf giảm trọng số các từ có ở khắp nơi như ``hàng'', ``giao''; bỏ các từ chỉ có trong 1 review
-(bộ từ vựng nhỏ đi hai phần ba mà chỉ mất 4.6\% số lần xuất hiện).
+\textbf{Quyết định:} biểu diễn văn bản bằng TF-IDF, vì idf giảm trọng số các từ có ở khắp nơi như ``hàng'', ``giao''. Các từ chỉ có trong 1 review của tập train
+bị loại khỏi bộ từ vựng: chúng không có cột trong vector, và khi gặp trong review mới thì bị bỏ qua. TF-IDF không tự xử lý được nhóm này, mà còn làm nó nặng hơn:
+từ càng hiếm thì idf càng lớn, nên một chuỗi gõ bừa chỉ xuất hiện một lần lại có giá trị TF-IDF cao nhất. Mô hình chỉ thấy từ đó ở đúng 1 review nên sẽ học thuộc
+nhãn của review đó, không dùng được cho review khác. Loại chúng làm bộ từ vựng nhỏ đi hai phần ba mà chỉ mất 4.6\% số lần xuất hiện.
 
 \subsection{Từ nào đặc trưng cho mỗi lớp?}
 \label{sec:text-logodds}
@@ -467,7 +482,7 @@ với tần suất của nó ở các lớp còn lại bằng tỷ số log-odds
 trong đó $n_{t,c}$, $n_{t,\bar c}$ là số lần $t$ xuất hiện trong lớp $c$ và ở các lớp còn lại, $N_c$, $N_{\bar c}$ là tổng số lần xuất hiện của mọi term,
 $V = 5412$ là số term có trong ít nhất 10 review, cộng 1 để không chia cho 0. Bảng~\ref{tab:text-logodds} tính điểm cho hai term của lớp SPAM-2.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Tính điểm log-odds cho lớp SPAM-2 với hai term}
 \label{tab:text-logodds}
@@ -482,13 +497,14 @@ giao hàng & 497 & 28\,461 & 0.0147 & 3101 & 364\,255 & 0.0084 & 0.56\\
 \end{tabular}
 \end{table}
 
-``chưa sử\_dụng'' xuất hiện 62 lần trong SPAM-2 nhưng chỉ 27 lần ở toàn bộ các lớp còn lại, dù SPAM-2 chỉ chiếm khoảng 7\% văn bản: thường hơn khoảng 25 lần,
-nên điểm là $\log 25 \approx 3.20$. ``giao hàng'' xuất hiện nhiều nhưng ở mọi lớp, chỉ thường hơn khoảng 1.75 lần, nên điểm chỉ 0.56. Log-odds làm nổi bật
+``chưa sử\_dụng'' xuất hiện 62 lần trong SPAM-2 nhưng chỉ 27 lần ở toàn bộ các lớp còn lại, dù SPAM-2 chỉ chiếm khoảng 7\% văn bản. Tần suất của nó trong SPAM-2
+(0.0019) cao gấp khoảng 25 lần tần suất ở các lớp còn lại (0.0001), nên điểm là $\log 25 \approx 3.20$. ``giao hàng'' xuất hiện nhiều nhưng ở mọi lớp: tần suất
+trong SPAM-2 chỉ cao gấp khoảng 1.75 lần, nên điểm chỉ 0.56. Log-odds làm nổi bật
 những term \emph{riêng} của một lớp, không phải những term \emph{nhiều} nhất.
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.72\textwidth]{text/text_11_logodds.png}
+\includegraphics[width=0.9\textwidth]{text/text_11_logodds.png}
 \caption{12 term có điểm log-odds cao nhất của mỗi lớp.}
 \label{fig:text-logodds}
 \end{figure}
@@ -505,18 +521,19 @@ nhiều ngữ cảnh, còn ``chưa sử\_dụng'' cụ thể hơn nhiều.
 Các term của SPAM-1 trông như mảnh của cùng một câu dài. Để kiểm tra, ta tìm các \textbf{chuỗi 6 tiếng liền nhau có trong ít nhất 10 review khác nhau}:
 review thật hiếm khi trùng 6 tiếng liên tiếp với review khác. Tập train có 226 chuỗi như vậy.
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{text/text_12_templates.png}
+\includegraphics[width=\textwidth]{text/text_12_templates.png}
 \caption{Trái: tỷ lệ review của mỗi lớp chứa ít nhất một chuỗi 6 tiếng dùng chung. Phải: các chuỗi SPAM-1 dùng nhiều nhất, tô màu theo nhãn của mọi review chứa chuỗi đó.}
 \label{fig:text-templates}
 \end{figure}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Hai văn mẫu copy-paste của review giả}
 \label{tab:text-template-table}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{2.8cm}rr>{\raggedright\arraybackslash}p{8.4cm}}
 \toprule
 Cụm nhận diện & Số review & SPAM-1 & Ví dụ\\
@@ -527,25 +544,26 @@ gửi gắm rất nhiều tâm tư & 15 & 15 & Quả nhiên người bán đã g
 \end{tabular}
 \end{table}
 
-\textbf{Kết luận.} Đúng một phần: 49\% review SPAM-1 chứa một chuỗi dùng chung, so với 11\% review thường; \textbf{41 trên 195 review giả (21\%) dán nguyên một
-trong hai văn mẫu}. n-gram sẽ bắt được các văn mẫu này dễ dàng; phần khó của SPAM-1 là khoảng một nửa review giả không dùng chuỗi chung nào.
+\textbf{Kết luận.} Đúng một phần: 49\% review SPAM-1 chứa một chuỗi dùng chung, so với 11\% review thường, và \textbf{41 trên 195 review giả (21\%) dán nguyên một
+trong hai văn mẫu}. n-gram sẽ bắt được các văn mẫu này dễ dàng. Phần khó của SPAM-1 là khoảng một nửa review giả không dùng chuỗi chung nào.
 Chuỗi lặp lại chỉ là manh mối, chưa phải bằng chứng: cụm chung chung ``chất lượng sản phẩm tuyệt vời'' phần lớn nằm trong review thường (75 trên 117).
 
 \subsection{Tổng kết EDA}
 \label{sec:text-eda-summary}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Từ phát hiện của EDA đến quyết định cho mô hình}
 \label{tab:text-eda-summary}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{7.4cm}>{\raggedright\arraybackslash}p{7.2cm}}
 \toprule
 Phát hiện & Quyết định\\
 \midrule
 26\% spam; SPAM-1 chỉ 1.4\% (Hình~\ref{fig:text-labels}) & Thước đo F1-macro; trọng số lớp\\
-96\% spam và 93\% review thường là 5 sao (Hình~\ref{fig:text-rating-class}) & Số sao chỉ là đặc trưng phụ, cần kiểm tra\\
-Độ dài lệch phải, khác nhau giữa các lớp nhưng chồng lấn (Hình~\ref{fig:text-length-box}) & Đặc trưng phụ $\log(1+\text{số tiếng})$ và ``tối đa 3 tiếng''\\
+93.5\% review là 5 sao, tỷ lệ spam không tăng đều theo số sao (Hình~\ref{fig:text-rating-class}) & Số sao chỉ là đặc trưng phụ, mã hóa one-hot\\
+Độ dài lệch phải, khác nhau giữa các lớp nhưng chồng lấn (Hình~\ref{fig:text-length-box}) & Đặc trưng phụ $\log(1+\text{số tiếng})$, không lọc theo ngưỡng\\
 SPAM-3 ngắn, không dấu, lặp chữ, có link; 50 review chỉ có emoji đều là SPAM-3 (Hình~\ref{fig:text-signals}) & 9 dấu hiệu và n-gram ký tự trên văn bản chưa bỏ ký hiệu\\
 SPAM-2 nói ``chưa dùng'', giao hàng; ranh giới với NO-SPAM mờ (Hình~\ref{fig:text-topics}) & Dùng 2-gram; SPAM-2 sẽ là nguồn lỗi chính\\
 Từ phổ biến có trong 41\% review; 67\% số từ chỉ có trong 1 review (Hình~\ref{fig:text-vocab}) & TF-IDF, bỏ từ chỉ có trong 1 review\\
@@ -560,8 +578,7 @@ Tách từ sai với văn bản không dấu và khi thiếu dấu câu (Bảng~
 \section{Biểu diễn văn bản và đặc trưng}
 \label{sec:text-prep}
 
-Sau làm sạch, tập train còn 14\,295 review (26.0\% spam, 1.4\% SPAM-1). Mỗi review được đưa vào mô hình dưới dạng: văn bản sạch đếm theo tiếng, văn bản đã tách từ,
-văn bản chỉ qua bước 1 đến 3 (còn emoji, dấu câu, chữ lặp) cho n-gram ký tự, 9 dấu hiệu cùng $\log(1+\text{số tiếng})$, và số sao.
+Sau làm sạch, tập train còn 14\,295 review (26.0\% spam, 1.4\% SPAM-1). Mỗi review được biến thành một vector số ghép từ các khối trong Bảng~\ref{tab:text-vector}.
 
 \textbf{TF-IDF.} Mô hình chỉ nhận số, nên mỗi review được biến thành một vector, mỗi cột là một term:
 \[
@@ -572,14 +589,15 @@ trong đó $\text{tf}(t, d)$ là số lần term $t$ có trong review $d$, $\tex
     \item idf nhỏ với các term có ở khắp nơi như ``hàng'', ``giao'' (Hình~\ref{fig:text-vocab}).
     \item Bỏ các term chỉ có trong 1 review (67\% số từ nhưng chỉ 4.6\% số lần xuất hiện).
     \item Dùng $1 + \ln(\text{tf})$ thay cho tf, vì spam hay lặp chữ và lặp cả đoạn: một từ lặp 10 lần không nên nặng gấp 10 lần.
-    \item Chia vector cho độ dài của nó (chuẩn hóa L2) để review dài không có giá trị lớn hơn chỉ vì dài; độ dài đã có đặc trưng riêng.
+    \item Chia vector cho độ dài của nó (chuẩn hóa L2) để review dài không có giá trị lớn hơn chỉ vì dài. Độ dài đã có đặc trưng riêng.
 \end{itemize}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Vector TF-IDF của review ``Chất lượng sản phẩm tuyệt vời, má'': 6 trong 36\,159 cột khác 0}
 \label{tab:text-tfidf-example}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{lrrr}
 \toprule
 Term & Số review chứa term (df) & idf & Giá trị TF-IDF\\
@@ -597,8 +615,37 @@ sản\_phẩm & 2782 & 2.64 & 0.21\\
 Mỗi term chỉ xuất hiện 1 lần nên giá trị khác nhau chỉ do idf: ``má'' hiếm nên nặng nhất, ``sản\_phẩm'' có ở 2782 review nên nhẹ nhất. Mọi cột khác bằng 0,
 nên ma trận rất thưa (hơn 99.5\% ô bằng 0).
 
-\textbf{Bốn cách biểu diễn được so sánh}, mỗi cách trả lời một câu hỏi từ EDA: tiếng 1-2 gram (cách đơn giản nhất, làm mốc); từ 1-2 gram (tách từ có giúp không?);
-ký tự 1-5 gram trên văn bản còn emoji và dấu câu (giữ lại những gì bước làm sạch xóa mất có giúp không?); và từ + ký tự (hai loại thông tin có bổ sung cho nhau không?).
+\textbf{Vector đầy đủ của một review.} Bảng~\ref{tab:text-vector} là các khối của vector khi dùng đủ mọi loại đặc trưng (học trên tập train),
+cùng giá trị của chúng với review ``Chất lượng sản phẩm tuyệt vời, má'' (5 sao).
+
+\begin{table}[H]
+\centering
+\caption{Các khối của vector đặc trưng và giá trị với review ``Chất lượng sản phẩm tuyệt vời, má'' (5 sao)}
+\label{tab:text-vector}
+\small
+\rowcolors{2}{white}{gray!10}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}r>{\raggedright\arraybackslash}p{8.4cm}}
+\toprule
+Khối & Số cột & Giá trị với review ví dụ\\
+\midrule
+TF-IDF từ 1-2 gram & 36\,159 & 6 cột khác 0 (Bảng~\ref{tab:text-tfidf-example}), còn lại bằng 0\\
+TF-IDF ký tự 1-5 gram & 62\,027 & 116 cột khác 0, lớn nhất là `` má '' và ``má '' (0.24), còn lại bằng 0\\
+9 dấu hiệu & 9 & đều bằng 0 (6 tiếng, có dấu, không emoji, link, chữ lặp hay viết tắt)\\
+Độ dài & 1 & $\log(1+6) = 1.95$, chia cho giá trị lớn nhất của tập train để về thang 0 đến 1: 0.37\\
+Số sao (one-hot) & 5 & $[0, 0, 0, 0, 1]$\\
+\midrule
+Tổng & 98\,201 & 124 cột khác 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Bốn cách biểu diễn văn bản được so sánh}, mỗi cách trả lời một câu hỏi từ EDA:
+\begin{itemize}[leftmargin=1.2cm]
+    \item tiếng 1-2 gram: cách đơn giản nhất, làm mốc để so sánh.
+    \item từ 1-2 gram: tách từ có giúp không?
+    \item ký tự 1-5 gram trên văn bản còn emoji và dấu câu: giữ lại những gì bước làm sạch xóa mất có giúp không?
+    \item từ + ký tự: hai loại thông tin có bổ sung cho nhau không?
+\end{itemize}
 n-gram ký tự được cắt trong từng từ, ví dụ ``nhanhhh'' cho ``nha'', ``anh'', ``hhh''.
 
 %======================================================================
@@ -608,17 +655,18 @@ n-gram ký tự được cắt trong từng từ, ví dụ ``nhanhhh'' cho ``nha
 \subsection{Thước đo và mô hình}
 \label{sec:text-metric}
 \textbf{Thước đo chính: F1-macro}, trung bình F1 của các lớp, nên lớp hiếm SPAM-1 quan trọng ngang NO-SPAM. Mô hình luôn đoán NO-SPAM có accuracy khoảng 73\%
-trên dev nhưng F1-macro chỉ 42 ở tác vụ 1 và 21 ở tác vụ 2; đây là mốc cơ sở. Bài báo gốc cũng dùng F1-macro, nên kết quả so sánh được.
+trên dev nhưng F1-macro chỉ 42 ở tác vụ 1 và 21 ở tác vụ 2, đây là mốc cơ sở. Bài báo gốc cũng dùng F1-macro, nên kết quả so sánh được.
 
 \textbf{Chọn mô hình.} TF-IDF cho hàng chục nghìn cột trong khi train chỉ có khoảng 14 nghìn review, và nhóm muốn đọc được trọng số để kiểm tra mô hình có dùng đúng
-các tín hiệu EDA tìm ra không, nên chọn các \textbf{mô hình tuyến tính} (Bảng~\ref{tab:text-models}). Không huấn luyện mô hình học sâu vì không có GPU; kết quả của
+các tín hiệu EDA tìm ra không, nên chọn các \textbf{mô hình tuyến tính} (Bảng~\ref{tab:text-models}). Không huấn luyện mô hình học sâu vì không có GPU. Kết quả của
 PhoBERT và các mạng nơ-ron lấy từ bài báo để so sánh.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Các mô hình được thử}
 \label{tab:text-models}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{8.0cm}>{\raggedright\arraybackslash}p{3.6cm}}
 \toprule
 Mô hình & Cách hoạt động & Vì sao thử\\
@@ -636,9 +684,9 @@ khoảng 54 lần một lỗi trên review NO-SPAM. Tham số $C$ của hai mô 
 \subsection{So sánh biểu diễn và mô hình trên tập dev}
 \label{sec:text-dev}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{text/text_13_model_comparison.png}
+\includegraphics[width=\textwidth]{text/text_13_model_comparison.png}
 \caption{F1-macro trên dev của mọi tổ hợp biểu diễn và mô hình, huấn luyện trên train ($C = 1$). Mốc cơ sở: 42.1 và 21.1.}
 \label{fig:text-models}
 \end{figure}
@@ -649,7 +697,7 @@ khoảng 54 lần một lỗi trên review NO-SPAM. Tham số $C$ của hai mô 
     \item \textbf{Biểu diễn quan trọng hơn mô hình.} Với Linear SVM ở tác vụ 1: tiếng 78.9, từ 78.8, ký tự 81.7, từ + ký tự 83.1.
     \item \textbf{Tách từ giúp rất ít} (tối đa 1.1 điểm), vì 2-gram tiếng đã ghép lại được phần lớn từ ghép (``sản phẩm'' là một 2-gram tiếng).
     \item \textbf{Đặc trưng ký tự giúp nhiều nhất} (thêm 2.8 điểm so với tiếng), đúng như EDA dự đoán: chúng giữ lại emoji, chữ lặp, chuỗi gõ bừa mà bước làm sạch xóa mất.
-    \item Ở tác vụ 2, tiếng (73.9) và từ + ký tự (73.3) gần như bằng nhau; dev chỉ có 25 review SPAM-1 nên chênh 0.6 điểm có thể chỉ là may rủi.
+    \item Ở tác vụ 2, tiếng (73.9) và từ + ký tự (73.3) gần như bằng nhau. Dev chỉ có 25 review SPAM-1 nên chênh 0.6 điểm có thể chỉ là may rủi.
 \end{itemize}
 
 \textbf{Quyết định:} chọn Linear SVM. Dev quá nhỏ để phân định các biểu diễn chênh nhau dưới 1.5 điểm, nên 3 biểu diễn đứng đầu được so lại bằng kiểm định chéo.
@@ -659,7 +707,7 @@ khoảng 54 lần một lỗi trên review NO-SPAM. Tham số $C$ của hai mô 
 Dùng kiểm định chéo phân tầng 3 phần trên train. Mỗi tác vụ thử mọi tổ hợp
 của 3 biểu diễn, có hay không 10 đặc trưng phụ (9 dấu hiệu và độ dài, đưa về thang 0 đến 1), có hay không số sao, và $C \in \{0.1, 0.3, 1, 3\}$.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{F1-macro (\%) kiểm định chéo trên train với $C = 0.3$ (tốt nhất ở mọi biểu diễn)}
 \label{tab:text-cv}
@@ -702,7 +750,7 @@ Trên dev, F1-macro tăng từ 83.1 lên 84.0 ở tác vụ 1 và từ 73.9 lên
 \subsection{Kết quả và so sánh với bài báo}
 Số liệu của các mô hình học sâu lấy từ Bảng 8 của bài báo, trên cùng tập test.
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Kết quả trên tập test (\%)}
 \label{tab:text-results}
@@ -731,16 +779,16 @@ Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ
 \subsection{Mỗi lớp được nhận ra tốt đến đâu?}
 \label{sec:text-per-class}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{text/text_14_confusion.png}
-\caption{Ma trận nhầm lẫn trên test (dòng: nhãn thật, cột: dự đoán; mỗi ô ghi số review và \% của dòng). Lỗi lớn nhất của tác vụ 2: 36\% review SPAM-2 bị đoán là NO-SPAM.}
+\includegraphics[width=\textwidth]{text/text_14_confusion.png}
+\caption{Ma trận nhầm lẫn trên test (dòng là nhãn thật, cột là dự đoán, mỗi ô ghi số review và \% của dòng). Lỗi lớn nhất của tác vụ 2: 36\% review SPAM-2 bị đoán là NO-SPAM.}
 \label{fig:text-confusion}
 \end{figure}
 
 \textbf{Nhận xét.} Ở tác vụ 1, SPAM đạt F1 79.0 (precision 77.6\%, recall 80.6\%): cứ 5 review spam mô hình bỏ sót khoảng 1. Ở tác vụ 2,
 \textbf{SPAM-2 khó nhất} (F1 58.8), đúng như EDA dự báo về ranh giới mờ với review thường, và cũng là lỗi chính của PhoBERT trong bài báo.
-SPAM-1 chỉ có 61 review test nhưng đạt F1 68.4 nhờ các văn mẫu. SPAM-3 đạt 85.4 nhờ đặc trưng ký tự; NO-SPAM đạt 92.4.
+SPAM-1 chỉ có 61 review test nhưng đạt F1 68.4 nhờ các văn mẫu. SPAM-3 đạt 85.4 nhờ đặc trưng ký tự, NO-SPAM đạt 92.4.
 
 \subsection{Mô hình sai ở đâu?}
 Mô hình sai 11.9\% review test ở tác vụ 1. Đọc các review bị đoán sai thấy bốn kiểu lỗi:
@@ -754,9 +802,9 @@ Mô hình sai 11.9\% review test ở tác vụ 1. Đọc các review bị đoán
 
 \subsection{Mô hình dựa vào những đặc trưng nào?}
 
-\begin{figure}[!htb]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.6\textwidth]{text/text_15_weights.png}
+\includegraphics[width=0.8\textwidth]{text/text_15_weights.png}
 \caption{15 từ hoặc cặp từ có trọng số lớn nhất mỗi phía của mô hình tác vụ 1 (đỏ: đẩy về SPAM, xanh: đẩy về NO-SPAM).}
 \label{fig:text-weights}
 \end{figure}
@@ -768,11 +816,12 @@ Các dấu hiệu độ dài, lặp chữ từ 10 lần, tối đa 3 tiếng, c�
 
 \subsection{Dự đoán review mới}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \centering
 \caption{Dự đoán cho các review do nhóm tự viết (không có trong dữ liệu)}
 \label{tab:text-new}
 \small
+\rowcolors{2}{white}{gray!10}
 \begin{tabular}{>{\raggedright\arraybackslash}p{9.2cm}c>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.8cm}}
 \toprule
 Review & Sao & Tác vụ 1 & Tác vụ 2\\
@@ -799,17 +848,17 @@ Các câu hỏi đặt ra trong quá trình phân tích được trả lời nh�
     \item \textbf{Review giả có phải văn mẫu?} Một phần: 49\% SPAM-1 dùng lại chuỗi chung, 21\% dán nguyên văn mẫu (Hình~\ref{fig:text-templates}). Nhờ vậy SPAM-1 đạt F1 68.4
           dù chỉ có 195 review để học.
     \item \textbf{Tách từ hay giữ lại cách viết?} Tách từ chỉ hơn đếm tiếng tối đa 1.1 điểm. Giữ lại những gì bước làm sạch xóa mất giúp nhiều hơn: n-gram ký tự thêm 2.8 điểm
-          ở tác vụ 1; ở tác vụ 2, từ + ký tự đạt 71.5 khi kiểm định chéo so với 68.7 của tiếng (Hình~\ref{fig:text-models}, Bảng~\ref{tab:text-cv}). Với review spam tiếng Việt,
+          ở tác vụ 1. Ở tác vụ 2, từ + ký tự đạt 71.5 khi kiểm định chéo so với 68.7 của tiếng (Hình~\ref{fig:text-models}, Bảng~\ref{tab:text-cv}). Với review spam tiếng Việt,
           \emph{cách} một review được viết mang nhiều thông tin không kém các từ nó dùng.
     \item \textbf{Số sao có giúp không?} Gần như không: 96\% spam cũng là 5 sao, và thêm số sao thay đổi dưới 0.1 điểm.
     \item \textbf{Lỗi nằm ở đâu?} Chủ yếu ở SPAM-2 (36\% bị đoán là review thường), đúng ranh giới mờ mà EDA đã chỉ ra.
     \item \textbf{Chọn mô hình trên dev có đủ không?} Không: ở tác vụ 2, biểu diễn đứng đầu dev lại thấp nhất khi kiểm định chéo.
 \end{enumerate}
 
-\textbf{Hạn chế.} Dữ liệu có nhiễu nhãn (các câu ngắn bị gán nhãn mâu thuẫn) và SPAM-1 rất ít (61 review test) nên F1 của lớp này dao động mạnh; một phần review bị cắt ở 300 ký tự.
+\textbf{Hạn chế.} Dữ liệu có nhiễu nhãn (các câu ngắn bị gán nhãn mâu thuẫn) và SPAM-1 rất ít (61 review test) nên F1 của lớp này dao động mạnh. Một phần review bị cắt ở 300 ký tự.
 Danh sách viết tắt, chủ đề và các ngưỡng dấu hiệu do nhóm tự đặt. Mô hình túi từ không hiểu ngữ cảnh dài hay giọng mỉa mai. Số liệu học sâu lấy từ bài báo, không chạy lại.
 
-\textbf{Hướng mở rộng.} Fine-tune PhoBERT trên cùng dữ liệu và ghép với các dấu hiệu cách viết; chỉnh ngưỡng quyết định của tác vụ 1 để bắt được nhiều spam hơn khi cần;
+\textbf{Hướng mở rộng.} Fine-tune PhoBERT trên cùng dữ liệu và ghép với các dấu hiệu cách viết, chỉnh ngưỡng quyết định của tác vụ 1 để bắt được nhiều spam hơn khi cần, và
 gán nhãn lại các review ngắn bị mâu thuẫn.
 
 \textbf{Tài liệu tham khảo.}
