@@ -40,6 +40,7 @@ Thứ tự chương giống với báo cáo tổng hợp (`latex/main.tex`) và 
 | **Trang con** | [text/](https://trthminh.github.io/CO5177/text/) | [tabular/](https://trthminh.github.io/CO5177/tabular/) | [timeseries/](https://trthminh.github.io/CO5177/timeseries/) |
 | **Notebook** | [GitHub](notebooks/text.ipynb) · [Colab](https://colab.research.google.com/github/trthminh/CO5177/blob/main/notebooks/text.ipynb) | [GitHub](notebooks/tabular.ipynb) · [Colab](https://colab.research.google.com/github/trthminh/CO5177/blob/main/notebooks/tabular.ipynb) | [GitHub](notebooks/timeseries.ipynb) · [Colab](https://colab.research.google.com/github/trthminh/CO5177/blob/main/notebooks/timeseries.ipynb) |
 | **Report** | [text-report.pdf](reports/text-report.pdf) | [tabular-report.pdf](reports/tabular-report.pdf) | [timeseries-report.pdf](reports/timeseries-report.pdf) |
+| **Video** | Chưa có | [YouTube](https://youtu.be/eI8fZrkkk-U) | Chưa có |
 
 Cả ba notebook theo các bước của đề: mô tả dữ liệu, tiền xử lý (missing values, outlier, encoding, scaling), chia train/validation/test,
 huấn luyện và so sánh mô hình với baseline, rồi đánh giá và nêu hạn chế.
