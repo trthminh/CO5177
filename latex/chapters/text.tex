@@ -577,9 +577,16 @@ Tách từ sai với văn bản không dấu và khi thiếu dấu câu (Bảng~
 \section{Biểu diễn văn bản và đặc trưng}
 \label{sec:text-prep}
 
-Sau làm sạch, tập train còn 14\,295 review (26.0\% spam, 1.4\% SPAM-1). Mỗi review được biến thành một vector số ghép từ các khối trong Bảng~\ref{tab:text-vector}.
+Mô hình chỉ nhận số, nên mỗi review đi qua bốn bước để thành một vector số:
+\begin{enumerate}[leftmargin=1.2cm]
+    \item Làm sạch tập train: bỏ 11 review có nhãn mâu thuẫn. Sau bước này train còn 14\,295 review (26.0\% spam, 1.4\% SPAM-1). Dev và test giữ nguyên.
+    \item Tạo các cột đầu vào từ review gốc: ba bản văn bản (sạch theo tiếng, đã tách từ, còn emoji và dấu câu), 9 dấu hiệu, độ dài $\log(1 + \text{số tiếng})$ và số sao.
+    \item Đổi mỗi nhóm cột thành số: văn bản bằng TF-IDF, 10 cột dấu hiệu và độ dài chia cho giá trị lớn nhất trên train để về thang 0 đến 1, số sao mã hóa one-hot (5 cột 0/1, vì tỷ lệ spam không tăng đều theo số sao).
+    \item Ghép ngang các khối thành một vector (Bảng~\ref{tab:text-vector}).
+\end{enumerate}
+Bước 3 và 4 chỉ học từ tập train. Dev và test chỉ được biến đổi bằng những gì đã học.
 
-\textbf{TF-IDF.} Mô hình chỉ nhận số, nên mỗi review được biến thành một vector, mỗi cột là một term:
+\textbf{TF-IDF.} Mỗi review được biến thành một vector, mỗi cột là một term:
 \[
 \text{tfidf}(t, d) = \text{tf}(t, d) \times \text{idf}(t), \qquad \text{idf}(t) = \ln\frac{1 + n}{1 + \text{df}(t)} + 1
 \]
@@ -629,8 +636,8 @@ Khối & Số cột & Giá trị với review ví dụ\\
 \midrule
 TF-IDF từ 1-2 gram & 36\,159 & 6 cột khác 0 (Bảng~\ref{tab:text-tfidf-example}), còn lại bằng 0\\
 TF-IDF ký tự 1-5 gram & 62\,027 & 116 cột khác 0, lớn nhất là `` má '' và ``má '' (0.24), còn lại bằng 0\\
-9 dấu hiệu & 9 & đều bằng 0 (6 tiếng, có dấu, không emoji, link, chữ lặp hay viết tắt)\\
-Độ dài & 1 & $\log(1+6) = 1.95$, chia cho giá trị lớn nhất của tập train để về thang 0 đến 1: 0.37\\
+9 dấu hiệu & 9 & đều bằng 0 (7 tiếng, có dấu, không emoji, link, chữ lặp hay viết tắt)\\
+Độ dài & 1 & $\log(1+7) = 2.08$, chia cho giá trị lớn nhất của tập train (5.24) để về thang 0 đến 1: 0.40\\
 Số sao (one-hot) & 5 & $[0, 0, 0, 0, 1]$\\
 \midrule
 Tổng & 98\,201 & 124 cột khác 0\\
@@ -721,6 +728,7 @@ Mô hình của nhóm là mô hình cuối của mục~\ref{sec:text-dev}: Linea
 \caption{Kết quả trên tập test (\%)}
 \label{tab:text-results}
 \small
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lrrrr}
 \toprule
 & \multicolumn{2}{c}{Tác vụ 1} & \multicolumn{2}{c}{Tác vụ 2}\\
