@@ -654,7 +654,12 @@ n-gram ký tự được cắt trong từng từ, ví dụ ``nhanhhh'' cho ``nha
 
 \subsection{Thước đo và mô hình}
 \label{sec:text-metric}
-\textbf{Thước đo chính: F1-macro}, trung bình F1 của các lớp, nên lớp hiếm SPAM-1 quan trọng ngang NO-SPAM. Mô hình luôn đoán NO-SPAM có accuracy khoảng 73\%
+\textbf{Thước đo chính: F1-macro.} Với mỗi lớp $c$, $F1_c$ là trung bình điều hòa của precision $P_c$ và recall $R_c$ của lớp đó, chỉ cao khi cả hai cùng cao.
+F1-macro là trung bình cộng F1 của $K$ lớp, mỗi lớp nặng như nhau dù số review khác nhau:
+\[
+F1_c = \frac{2 P_c R_c}{P_c + R_c}, \qquad \text{F1-macro} = \frac{1}{K}\sum_{c=1}^{K} F1_c \qquad (K = 2 \text{ ở tác vụ 1}, K = 4 \text{ ở tác vụ 2})
+\]
+Nhờ vậy lớp hiếm SPAM-1 quan trọng ngang NO-SPAM. Mô hình luôn đoán NO-SPAM có accuracy khoảng 73\%
 trên dev nhưng F1-macro chỉ 42 ở tác vụ 1 và 21 ở tác vụ 2, đây là mốc cơ sở. Bài báo gốc cũng dùng F1-macro, nên kết quả so sánh được.
 
 \textbf{Chọn mô hình.} TF-IDF cho hàng chục nghìn cột trong khi train chỉ có khoảng 14 nghìn review, và nhóm muốn đọc được trọng số để kiểm tra mô hình có dùng đúng
@@ -702,9 +707,10 @@ khoảng 54 lần một lỗi trên review NO-SPAM. Tham số $C$ của hai mô 
 
 \textbf{Quyết định:} chọn Linear SVM. Dev quá nhỏ để phân định các biểu diễn chênh nhau dưới 1.5 điểm, nên 3 biểu diễn đứng đầu được so lại bằng kiểm định chéo.
 
-\subsection{Chọn đặc trưng phụ và tham số bằng kiểm định chéo}
+\subsection{Chọn mô hình cuối bằng kiểm định chéo}
 \label{sec:text-cv}
-Dùng kiểm định chéo phân tầng 3 phần trên train. Mỗi tác vụ thử mọi tổ hợp
+Bước này quyết định mô hình cuối được đánh giá trên test: dùng biểu diễn nào, có thêm các dấu hiệu tìm được ở EDA và số sao không, và tham số $C$.
+Vì dev quá nhỏ, các lựa chọn được so bằng kiểm định chéo phân tầng 3 phần trên train. Mỗi tác vụ thử mọi tổ hợp
 của 3 biểu diễn, có hay không 10 đặc trưng phụ (9 dấu hiệu và độ dài, đưa về thang 0 đến 1), có hay không số sao, và $C \in \{0.1, 0.3, 1, 3\}$.
 
 \begin{table}[H]
@@ -748,7 +754,8 @@ Trên dev, F1-macro tăng từ 83.1 lên 84.0 ở tác vụ 1 và từ 73.9 lên
 \label{sec:text-eval}
 
 \subsection{Kết quả và so sánh với bài báo}
-Số liệu của các mô hình học sâu lấy từ Bảng 8 của bài báo, trên cùng tập test.
+Mô hình của nhóm là mô hình cuối của mục~\ref{sec:text-cv}: Linear SVM ($C = 0.3$) trên TF-IDF từ 1-2 gram và ký tự 1-5 gram, 9 dấu hiệu, độ dài và số sao
+(vector ở Bảng~\ref{tab:text-vector}), học lại trên train và dev. Số liệu của các mô hình học sâu lấy từ Bảng 8 của bài báo, trên cùng tập test.
 
 \begin{table}[H]
 \centering
@@ -767,7 +774,7 @@ LSTM (bài báo) & 83.0 & 77.2 & 83.3 & 66.6\\
 GRU (bài báo) & 83.5 & 77.7 & 82.8 & 66.5\\
 BERT4News (bài báo) & 86.4 & 86.2 & 86.2 & 62.6\\
 PhoBERT (bài báo) & \textbf{90.0} & \textbf{86.9} & \textbf{88.9} & 72.2\\
-Của nhóm (Linear SVM) & 88.1 & 85.4 & 88.1 & \textbf{76.3}\\
+Của nhóm (mục~\ref{sec:text-cv}) & 88.1 & 85.4 & 88.1 & \textbf{76.3}\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -788,7 +795,8 @@ Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ
 
 \textbf{Nhận xét.} Ở tác vụ 1, SPAM đạt F1 79.0 (precision 77.6\%, recall 80.6\%): cứ 5 review spam mô hình bỏ sót khoảng 1. Ở tác vụ 2,
 \textbf{SPAM-2 khó nhất} (F1 58.8), đúng như EDA dự báo về ranh giới mờ với review thường, và cũng là lỗi chính của PhoBERT trong bài báo.
-SPAM-1 chỉ có 61 review test nhưng đạt F1 68.4 nhờ các văn mẫu. SPAM-3 đạt 85.4 nhờ đặc trưng ký tự, NO-SPAM đạt 92.4.
+SPAM-1 chỉ có 61 review test nhưng đạt F1 68.4 nhờ các văn mẫu. SPAM-3 đạt 85.4 nhờ đặc trưng ký tự, NO-SPAM đạt 92.4. F1-macro chính là trung bình các F1 này: (91.7 + 79.0) / 2 = 85.4 ở tác vụ 1 và
+(92.4 + 68.4 + 58.8 + 85.4) / 4 = 76.3 ở tác vụ 2. SPAM-1 chỉ có 61 review nhưng góp vào F1-macro ngang NO-SPAM với 2867 review.
 
 \subsection{Mô hình sai ở đâu?}
 Mô hình sai 11.9\% review test ở tác vụ 1. Đọc các review bị đoán sai thấy bốn kiểu lỗi:
@@ -800,7 +808,9 @@ Mô hình sai 11.9\% review test ở tác vụ 1. Đọc các review bị đoán
     \item \textbf{Review thường viết kiểu ``teen'':} ``Hình ảnh lấy xu thui, mua lần thứ 2 r. Dùng okela lắm nhaaaaaaaa'' có chữ lặp và ``lấy xu'', những dấu hiệu mô hình học được từ spam.
 \end{itemize}
 
-\subsection{Mô hình dựa vào những đặc trưng nào?}
+\subsection{Mô hình có dùng đúng các tín hiệu EDA tìm ra không?}
+Mô hình tuyến tính gán cho mỗi cột một trọng số, trọng số dương đẩy review về SPAM, âm đẩy về NO-SPAM. Đọc các trọng số lớn nhất cho biết mô hình dựa vào đâu,
+và các phát hiện của EDA có thật sự được dùng không.
 
 \begin{figure}[H]
 \centering
