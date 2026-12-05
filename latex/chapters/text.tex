@@ -310,7 +310,6 @@ Rỗng sau làm sạch & 0 & 0 & 0 & 50 & 50 & \emoji{1f60d}\emoji{1f60d}\emoji{
 \textbf{Nhận xét.} Gõ bừa gần như toàn là SPAM-3 (378 trên 382), còn tiếng Việt không dấu có cả review thường, SPAM-2 lẫn SPAM-3: viết không dấu tự nó không phải spam.
 
 \textbf{Quyết định:} giữ nguyên viết tắt và văn bản không dấu, vì không có cách sửa vừa đơn giản vừa tin cậy, và chúng còn là dấu hiệu phân biệt các lớp.
-Thay viết tắt bằng từ đầy đủ sẽ được thử như một phương án khi chọn mô hình.
 
 \subsection{Các dấu hiệu văn bản}
 \label{sec:text-signal-def}
@@ -615,7 +614,7 @@ sản\_phẩm & 2782 & 2.64 & 0.21\\
 Mỗi term chỉ xuất hiện 1 lần nên giá trị khác nhau chỉ do idf: ``má'' hiếm nên nặng nhất, ``sản\_phẩm'' có ở 2782 review nên nhẹ nhất. Mọi cột khác bằng 0,
 nên ma trận rất thưa (hơn 99.5\% ô bằng 0).
 
-\textbf{Vector đầy đủ của một review.} Bảng~\ref{tab:text-vector} là các khối của vector khi dùng đủ mọi loại đặc trưng (học trên tập train),
+\textbf{Vector đầy đủ của một review.} Bảng~\ref{tab:text-vector} là các khối của vector mà mô hình cuối dùng (học trên tập train),
 cùng giá trị của chúng với review ``Chất lượng sản phẩm tuyệt vời, má'' (5 sao).
 
 \begin{table}[H]
@@ -662,8 +661,7 @@ F1_c = \frac{2 P_c R_c}{P_c + R_c}, \qquad \text{F1-macro} = \frac{1}{K}\sum_{c=
 Nhờ vậy lớp hiếm SPAM-1 quan trọng ngang NO-SPAM. Mô hình luôn đoán NO-SPAM có accuracy khoảng 73\%
 trên dev nhưng F1-macro chỉ 42 ở tác vụ 1 và 21 ở tác vụ 2, đây là mốc cơ sở. Bài báo gốc cũng dùng F1-macro, nên kết quả so sánh được.
 
-\textbf{Chọn mô hình.} TF-IDF cho hàng chục nghìn cột trong khi train chỉ có khoảng 14 nghìn review, và nhóm muốn đọc được trọng số để kiểm tra mô hình có dùng đúng
-các tín hiệu EDA tìm ra không, nên chọn các \textbf{mô hình tuyến tính} (Bảng~\ref{tab:text-models}). Không huấn luyện mô hình học sâu vì không có GPU. Kết quả của
+\textbf{Chọn mô hình.} TF-IDF cho hàng chục nghìn cột, phần lớn bằng 0, trong khi train chỉ có khoảng 14 nghìn review. Mô hình tuyến tính chạy nhanh trên ma trận thưa và có điều chuẩn để không học thuộc, nên nhóm chọn các \textbf{mô hình tuyến tính} (Bảng~\ref{tab:text-models}). Không huấn luyện mô hình học sâu vì không có GPU. Kết quả của
 PhoBERT và các mạng nơ-ron lấy từ bài báo để so sánh.
 
 \begin{table}[H]
@@ -686,76 +684,37 @@ Linear SVM & Cũng là tổng có trọng số, nhưng học đường phân chi
 Trọng số lớp tỷ lệ nghịch với số review của lớp, $w_c = n/(K\cdot n_c)$: ở tác vụ 2, NO-SPAM 0.34 và SPAM-1 18.33, nên một lỗi trên review SPAM-1 nặng gấp
 khoảng 54 lần một lỗi trên review NO-SPAM. Tham số $C$ của hai mô hình sau điều chỉnh độ phức tạp: $C$ nhỏ thì mô hình đơn giản hơn, ít học thuộc train hơn.
 
-\subsection{So sánh biểu diễn và mô hình trên tập dev}
+\subsection{So sánh trên tập dev và chọn mô hình cuối}
 \label{sec:text-dev}
+Mỗi tổ hợp (biểu diễn văn bản, mô hình) được huấn luyện trên train và chấm F1-macro trên dev. Mọi tổ hợp đều có thêm các đặc trưng phụ mà EDA đề xuất:
+9 dấu hiệu, độ dài và số sao (Bảng~\ref{tab:text-vector}). Tổ hợp có F1-macro trên dev cao nhất ở mỗi tác vụ là mô hình cuối.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{text/text_13_model_comparison.png}
-\caption{F1-macro trên dev của mọi tổ hợp biểu diễn và mô hình, huấn luyện trên train ($C = 1$). Mốc cơ sở: 42.1 và 21.1.}
+\caption{F1-macro trên dev của mọi tổ hợp biểu diễn và mô hình (có dấu hiệu, độ dài và số sao, $C = 1$). Mốc cơ sở: 42.1 và 21.1.}
 \label{fig:text-models}
 \end{figure}
 
 \textbf{Nhận xét.}
 \begin{itemize}[leftmargin=1.2cm]
     \item Mọi tổ hợp đều vượt xa mốc cơ sở. Complement NB kém hẳn hai mô hình tuyến tính còn lại.
-    \item \textbf{Biểu diễn quan trọng hơn mô hình.} Với Linear SVM ở tác vụ 1: tiếng 78.9, từ 78.8, ký tự 81.7, từ + ký tự 83.1.
-    \item \textbf{Tách từ giúp rất ít} (tối đa 1.1 điểm), vì 2-gram tiếng đã ghép lại được phần lớn từ ghép (``sản phẩm'' là một 2-gram tiếng).
-    \item \textbf{Đặc trưng ký tự giúp nhiều nhất} (thêm 2.8 điểm so với tiếng), đúng như EDA dự đoán: chúng giữ lại emoji, chữ lặp, chuỗi gõ bừa mà bước làm sạch xóa mất.
-    \item Ở tác vụ 2, tiếng (73.9) và từ + ký tự (73.3) gần như bằng nhau. Dev chỉ có 25 review SPAM-1 nên chênh 0.6 điểm có thể chỉ là may rủi.
+    \item \textbf{Biểu diễn quan trọng hơn mô hình.} Với Linear SVM ở tác vụ 1: tiếng 80.4, từ 80.6, ký tự 82.1, từ + ký tự 84.0.
+    \item \textbf{Tách từ giúp rất ít} (tối đa 0.2 điểm ở tác vụ 1, còn thấp hơn ở tác vụ 2), vì 2-gram tiếng đã ghép lại được phần lớn từ ghép (``sản phẩm'' là một 2-gram tiếng).
+    \item \textbf{Đặc trưng ký tự giúp nhiều hơn}, đúng như EDA dự đoán: chúng giữ lại emoji, chữ lặp, chuỗi gõ bừa mà bước làm sạch xóa mất. Từ + ký tự cao hơn tiếng 1-2 gram
+          3.6 điểm ở tác vụ 1 và 1.8 điểm ở tác vụ 2.
 \end{itemize}
 
-\textbf{Quyết định:} chọn Linear SVM. Dev quá nhỏ để phân định các biểu diễn chênh nhau dưới 1.5 điểm, nên 3 biểu diễn đứng đầu được so lại bằng kiểm định chéo.
-
-\subsection{Chọn mô hình cuối bằng kiểm định chéo}
-\label{sec:text-cv}
-Bước này quyết định mô hình cuối được đánh giá trên test: dùng biểu diễn nào, có thêm các dấu hiệu tìm được ở EDA và số sao không, và tham số $C$.
-Vì dev quá nhỏ, các lựa chọn được so bằng kiểm định chéo phân tầng 3 phần trên train. Mỗi tác vụ thử mọi tổ hợp
-của 3 biểu diễn, có hay không 10 đặc trưng phụ (9 dấu hiệu và độ dài, đưa về thang 0 đến 1), có hay không số sao, và $C \in \{0.1, 0.3, 1, 3\}$.
-
-\begin{table}[H]
-\centering
-\caption{F1-macro (\%) kiểm định chéo trên train với $C = 0.3$ (tốt nhất ở mọi biểu diễn)}
-\label{tab:text-cv}
-\small
-\begin{tabular}{llrrrrrr}
-\toprule
-& & \multicolumn{3}{c}{Tác vụ 1} & \multicolumn{3}{c}{Tác vụ 2}\\
-\cmidrule(lr){3-5}\cmidrule(lr){6-8}
-Dấu hiệu & Số sao & Tiếng & Ký tự & Từ + ký tự & Tiếng & Ký tự & Từ + ký tự\\
-\midrule
-không & không & 77.5 & 82.8 & 84.1 & 66.0 & 69.5 & 71.2\\
-không & có & 77.8 & 82.9 & 83.9 & 66.1 & 69.5 & 71.2\\
-có & không & 80.9 & 83.3 & 84.4 & 68.6 & 69.9 & 71.5\\
-có & có & 81.0 & 83.5 & \textbf{84.4} & 68.7 & 69.8 & \textbf{71.5}\\
-\midrule
-\multicolumn{2}{l}{F1-macro trên dev (Hình~\ref{fig:text-models})} & 78.9 & 81.7 & 83.1 & 73.9 & 70.8 & 73.3\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Nhận xét.}
-\begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{Kiểm định chéo đổi lựa chọn ở tác vụ 2:} tiếng 1-2 gram đứng đầu trên dev (73.9) nhưng thấp nhất khi kiểm định chéo (68.7). Kiểm định chéo chấm cả
-          14\,295 review (195 review SPAM-1) thay vì 1590 review (25 review SPAM-1) nên đáng tin hơn. Cả hai tác vụ chọn từ + ký tự.
-    \item \textbf{Các dấu hiệu giúp nhiều khi không có đặc trưng ký tự} (thêm 2.6 điểm cho tiếng ở tác vụ 2), vì chúng bù lại phần bước làm sạch xóa mất. Khi đã có
-          đặc trưng ký tự, chúng chỉ thêm 0.3 đến 0.5 điểm.
-    \item \textbf{Số sao gần như không thay đổi gì} (dưới 0.1 điểm), đúng như Hình~\ref{fig:text-rating-class}.
-    \item $C = 0.3$ tốt nhất, $C = 3$ kém nhất: mô hình đơn giản hơn tổng quát tốt hơn, phù hợp với dữ liệu có nhiễu nhãn.
-    \item Thay viết tắt bằng từ đầy đủ (``ko'' thành ``không'') gần như không đổi kết quả (84.39 so với 84.38 và 71.52 so với 71.43): mô hình đã tự học được ``ko'' và ``không''
-          mang cùng tín hiệu.
-\end{itemize}
-
-\textbf{Quyết định:} mô hình cuối cho cả hai tác vụ là \textbf{từ 1-2 gram và ký tự 1-5 gram, 10 đặc trưng phụ và số sao, Linear SVM với $C = 0.3$}, giữ nguyên viết tắt.
-Trên dev, F1-macro tăng từ 83.1 lên 84.0 ở tác vụ 1 và từ 73.9 lên 74.7 ở tác vụ 2, dù lựa chọn không dựa vào dev. Mô hình được huấn luyện lại trên train và dev trước khi đánh giá trên test.
+\textbf{Quyết định:} ở cả hai tác vụ, tổ hợp tốt nhất trên dev là \textbf{Linear SVM trên từ + ký tự} (84.0 và 73.2), kèm 9 dấu hiệu, độ dài và số sao. Đây là mô hình cuối.
+Mô hình được huấn luyện lại trên train và dev trước khi đánh giá trên test, và test không được dùng cho lựa chọn nào trước đó.
 
 %======================================================================
 \section{Đánh giá trên tập test}
 \label{sec:text-eval}
 
 \subsection{Kết quả và so sánh với bài báo}
-Mô hình của nhóm là mô hình cuối của mục~\ref{sec:text-cv}: Linear SVM ($C = 0.3$) trên TF-IDF từ 1-2 gram và ký tự 1-5 gram, 9 dấu hiệu, độ dài và số sao
-(vector ở Bảng~\ref{tab:text-vector}), học lại trên train và dev. Số liệu của các mô hình học sâu lấy từ Bảng 8 của bài báo, trên cùng tập test.
+Mô hình của nhóm là mô hình cuối của mục~\ref{sec:text-dev}: Linear SVM trên TF-IDF từ 1-2 gram và ký tự 1-5 gram, 9 dấu hiệu, độ dài và số sao
+(vector ở Bảng~\ref{tab:text-vector}). Số liệu của các mô hình học sâu lấy từ Bảng 8 của bài báo, trên cùng tập test.
 
 \begin{table}[H]
 \centering
@@ -774,14 +733,15 @@ LSTM (bài báo) & 83.0 & 77.2 & 83.3 & 66.6\\
 GRU (bài báo) & 83.5 & 77.7 & 82.8 & 66.5\\
 BERT4News (bài báo) & 86.4 & 86.2 & 86.2 & 62.6\\
 PhoBERT (bài báo) & \textbf{90.0} & \textbf{86.9} & \textbf{88.9} & 72.2\\
-Của nhóm (mục~\ref{sec:text-cv}) & 88.1 & 85.4 & 88.1 & \textbf{76.3}\\
+Của nhóm (Linear SVM, từ + ký tự + dấu hiệu + số sao) & 87.5 & 84.6 & 88.0 & \textbf{75.7}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Nhận xét.} Ở tác vụ 1, F1-macro 85.4 gấp đôi mốc cơ sở, cao hơn TextCNN, LSTM, GRU 7.5 đến 8.2 điểm, chỉ thấp hơn PhoBERT 1.5 điểm. Ở tác vụ 2,
-F1-macro 76.3 cao nhất bảng, hơn PhoBERT khoảng 4 điểm: trọng số lớp đổi một ít độ chính xác ở NO-SPAM lấy khả năng nhận ra các lớp hiếm, đúng điều F1-macro đo.
-Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ 41 review test có bản sao trong train, F1-macro chỉ đổi tối đa 0.1 điểm, nên phần trùng không thổi phồng kết quả.
+\textbf{Nhận xét.} Ở tác vụ 1, F1-macro 84.6 gấp đôi mốc cơ sở, cao hơn TextCNN, LSTM, GRU 6.7 đến 7.4 điểm, thấp hơn BERT4News 1.6 điểm và PhoBERT 2.3 điểm. Ở tác vụ 2,
+F1-macro 75.7 cao nhất bảng, hơn PhoBERT 3.5 điểm: trọng số lớp đổi một ít độ chính xác ở NO-SPAM lấy khả năng nhận ra các lớp hiếm, đúng điều F1-macro đo.
+Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ 41 review test có bản sao trong train, F1-macro chỉ đổi tối đa 0.3 điểm (và còn giảm),
+nên phần trùng không thổi phồng kết quả.
 
 \subsection{Mỗi lớp được nhận ra tốt đến đâu?}
 \label{sec:text-per-class}
@@ -789,40 +749,23 @@ Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{text/text_14_confusion.png}
-\caption{Ma trận nhầm lẫn trên test (dòng là nhãn thật, cột là dự đoán, mỗi ô ghi số review và \% của dòng). Lỗi lớn nhất của tác vụ 2: 36\% review SPAM-2 bị đoán là NO-SPAM.}
+\caption{Ma trận nhầm lẫn trên test (dòng là nhãn thật, cột là dự đoán, mỗi ô ghi số review và \% của dòng). Lỗi lớn nhất của tác vụ 2: 37\% review SPAM-2 bị đoán là NO-SPAM.}
 \label{fig:text-confusion}
 \end{figure}
 
-\textbf{Nhận xét.} Ở tác vụ 1, SPAM đạt F1 79.0 (precision 77.6\%, recall 80.6\%): cứ 5 review spam mô hình bỏ sót khoảng 1. Ở tác vụ 2,
-\textbf{SPAM-2 khó nhất} (F1 58.8), đúng như EDA dự báo về ranh giới mờ với review thường, và cũng là lỗi chính của PhoBERT trong bài báo.
-SPAM-1 chỉ có 61 review test nhưng đạt F1 68.4 nhờ các văn mẫu. SPAM-3 đạt 85.4 nhờ đặc trưng ký tự, NO-SPAM đạt 92.4. F1-macro chính là trung bình các F1 này: (91.7 + 79.0) / 2 = 85.4 ở tác vụ 1 và
-(92.4 + 68.4 + 58.8 + 85.4) / 4 = 76.3 ở tác vụ 2. SPAM-1 chỉ có 61 review nhưng góp vào F1-macro ngang NO-SPAM với 2867 review.
+\textbf{Nhận xét.} Ở tác vụ 1, SPAM đạt F1 77.8 (precision 77.2\%, recall 78.4\%): cứ 5 review spam mô hình bỏ sót khoảng 1. Ở tác vụ 2,
+\textbf{SPAM-2 khó nhất} (F1 58.6, 119 review bị đoán là NO-SPAM), đúng như EDA dự báo về ranh giới mờ với review thường, và cũng là lỗi chính của PhoBERT trong bài báo.
+SPAM-1 chỉ có 61 review test nhưng đạt F1 66.7 nhờ các văn mẫu. SPAM-3 đạt 85.0 nhờ đặc trưng ký tự, NO-SPAM đạt 92.4. F1-macro chính là trung bình các F1 này:
+(91.3 + 77.8) / 2 = 84.6 ở tác vụ 1 và (92.4 + 66.7 + 58.6 + 85.0) / 4 = 75.7 ở tác vụ 2. SPAM-1 chỉ có 61 review nhưng góp vào F1-macro ngang NO-SPAM với 2867 review.
 
 \subsection{Mô hình sai ở đâu?}
-Mô hình sai 11.9\% review test ở tác vụ 1. Đọc các review bị đoán sai thấy bốn kiểu lỗi:
+Mô hình sai 12.5\% review test ở tác vụ 1. Đọc các review bị đoán sai thấy bốn kiểu lỗi:
 \begin{itemize}[leftmargin=1.2cm]
-    \item \textbf{SPAM-2 giống review thường:} ``mình đặt hàng lúc sáng, nghĩ chắc mai mới giao tới, không ngờ 2 giờ chiều là nhận đc rồi. Hàng gói kỉ, shipper thân thiệt.
-          chất lượng thì đợi sài vài hôm mới biết'' bị đoán là NO-SPAM.
-    \item \textbf{SPAM-1 không dùng văn mẫu:} ``Hàng đẹp, giá cả phải chăng. Vote cho mọi người cùng mua dùng nhé'' đọc như một lời khen bình thường.
-    \item \textbf{Nhãn đáng ngờ:} ``Đánh giá cho shop 5 sao vì sự nhiệt tình của shop'' chỉ nói về shop, đúng định nghĩa SPAM-2, nhưng được gán NO-SPAM.
-    \item \textbf{Review thường viết kiểu ``teen'':} ``Hình ảnh lấy xu thui, mua lần thứ 2 r. Dùng okela lắm nhaaaaaaaa'' có chữ lặp và ``lấy xu'', những dấu hiệu mô hình học được từ spam.
+    \item \textbf{SPAM-2 giống review thường:} ``Đóng gói hàng chắc chắn , giao hàng hơi lâu chắc do xa và mùa dịch \ldots{} nhưng đã giao sai 1 màu yêu cầu'' bị đoán là NO-SPAM.
+    \item \textbf{SPAM-1 không dùng văn mẫu:} ``So với giá tiền thì quá là oke luôn ạ ưng ý lắm sẽ mua lần 2 . Cho shop 5* giao hàng siêu nhanh'' đọc như một lời khen bình thường.
+    \item \textbf{Nhãn đáng ngờ:} ``Vỉ hấp thiếu 1 chân, còn lại tất cả món khác đềuuu okieee'' kể lỗi thật của sản phẩm nhưng được gán SPAM-3.
+    \item \textbf{Review thường viết kiểu ``teen'':} ``Cũng ngon lành, to cỡ bàn tay mình thoiiiiiiiiiiiiiiiiiiii'' có chữ lặp, một dấu hiệu mô hình học được từ spam.
 \end{itemize}
-
-\subsection{Mô hình có dùng đúng các tín hiệu EDA tìm ra không?}
-Mô hình tuyến tính gán cho mỗi cột một trọng số, trọng số dương đẩy review về SPAM, âm đẩy về NO-SPAM. Đọc các trọng số lớn nhất cho biết mô hình dựa vào đâu,
-và các phát hiện của EDA có thật sự được dùng không.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.8\textwidth]{text/text_15_weights.png}
-\caption{15 từ hoặc cặp từ có trọng số lớn nhất mỗi phía của mô hình tác vụ 1 (đỏ: đẩy về SPAM, xanh: đẩy về NO-SPAM).}
-\label{fig:text-weights}
-\end{figure}
-
-\textbf{Nhận xét.} Trọng số khớp với các phát hiện của EDA. Đẩy về SPAM mạnh nhất là ``chưa sử\_dụng'', ``chưa dùng'' (nhóm ``chưa dùng nên chưa biết'' của SPAM-2)
-và các lời khen chung chung như ``sản\_phẩm tuyệt\_vời''. Đẩy về NO-SPAM là các nhận xét cụ thể (``chất\_lượng tốt'', ``áo đẹp'', ``tiện\_lợi'') và ``bị'' (người mua kể lỗi thật).
-Ở phần ký tự, chữ \texttt{j} đẩy mạnh về SPAM vì tiếng Việt không có chữ j (có trong 31\% review SPAM-3, chủ yếu chuỗi gõ bừa, so với 1.4\% review thường).
-Các dấu hiệu độ dài, lặp chữ từ 10 lần, tối đa 3 tiếng, có link đều đẩy về SPAM, đúng như Hình~\ref{fig:text-signals}.
 
 \subsection{Dự đoán review mới}
 
@@ -852,24 +795,24 @@ cụ thể, và tập train có nhiều câu ngắn tương tự được gán S
 \section{Kết luận}
 \label{sec:text-conclusion}
 
-Mô hình Linear SVM trên từ và ký tự, thêm các dấu hiệu cách viết, đạt F1-macro 85.4 ở tác vụ 1 (kém PhoBERT 1.5 điểm) và 76.3 ở tác vụ 2 (cao nhất so với bài báo).
+Mô hình Linear SVM trên từ và ký tự, thêm các dấu hiệu cách viết và số sao, đạt F1-macro 84.6 ở tác vụ 1 (kém PhoBERT 2.3 điểm) và 75.7 ở tác vụ 2 (cao nhất so với bài báo).
 Các câu hỏi đặt ra trong quá trình phân tích được trả lời như sau:
 \begin{enumerate}[leftmargin=1.2cm]
-    \item \textbf{Review giả có phải văn mẫu?} Một phần: 49\% SPAM-1 dùng lại chuỗi chung, 21\% dán nguyên văn mẫu (Hình~\ref{fig:text-templates}). Nhờ vậy SPAM-1 đạt F1 68.4
+    \item \textbf{Review giả có phải văn mẫu?} Một phần: 49\% SPAM-1 dùng lại chuỗi chung, 21\% dán nguyên văn mẫu (Hình~\ref{fig:text-templates}). Nhờ vậy SPAM-1 đạt F1 66.7
           dù chỉ có 195 review để học.
-    \item \textbf{Tách từ hay giữ lại cách viết?} Tách từ chỉ hơn đếm tiếng tối đa 1.1 điểm. Giữ lại những gì bước làm sạch xóa mất giúp nhiều hơn: n-gram ký tự thêm 2.8 điểm
-          ở tác vụ 1. Ở tác vụ 2, từ + ký tự đạt 71.5 khi kiểm định chéo so với 68.7 của tiếng (Hình~\ref{fig:text-models}, Bảng~\ref{tab:text-cv}). Với review spam tiếng Việt,
-          \emph{cách} một review được viết mang nhiều thông tin không kém các từ nó dùng.
-    \item \textbf{Số sao có giúp không?} Gần như không: 96\% spam cũng là 5 sao, và thêm số sao thay đổi dưới 0.1 điểm.
-    \item \textbf{Lỗi nằm ở đâu?} Chủ yếu ở SPAM-2 (36\% bị đoán là review thường), đúng ranh giới mờ mà EDA đã chỉ ra.
-    \item \textbf{Chọn mô hình trên dev có đủ không?} Không: ở tác vụ 2, biểu diễn đứng đầu dev lại thấp nhất khi kiểm định chéo.
+    \item \textbf{Tách từ hay giữ lại cách viết?} Tách từ chỉ hơn đếm tiếng tối đa 0.2 điểm trên dev. Giữ lại những gì bước làm sạch xóa mất giúp nhiều hơn: từ + ký tự cao hơn
+          tiếng 1-2 gram 3.6 điểm ở tác vụ 1 và 1.8 điểm ở tác vụ 2 (Hình~\ref{fig:text-models}). Với review spam tiếng Việt, \emph{cách} một review được viết mang nhiều thông tin
+          không kém các từ nó dùng.
+    \item \textbf{Số sao có giúp không?} Gần như không: 96\% spam và 93\% review thường đều là 5 sao, nên số sao chỉ là đặc trưng phụ.
+    \item \textbf{Lỗi nằm ở đâu?} Chủ yếu ở SPAM-2 (37\% bị đoán là review thường), đúng ranh giới mờ mà EDA đã chỉ ra.
 \end{enumerate}
 
-\textbf{Hạn chế.} Dữ liệu có nhiễu nhãn (các câu ngắn bị gán nhãn mâu thuẫn) và SPAM-1 rất ít (61 review test) nên F1 của lớp này dao động mạnh. Một phần review bị cắt ở 300 ký tự.
-Danh sách viết tắt, chủ đề và các ngưỡng dấu hiệu do nhóm tự đặt. Mô hình túi từ không hiểu ngữ cảnh dài hay giọng mỉa mai. Số liệu học sâu lấy từ bài báo, không chạy lại.
+\textbf{Hạn chế.} Dữ liệu có nhiễu nhãn (các câu ngắn bị gán nhãn mâu thuẫn) và SPAM-1 rất ít (61 review test) nên F1 của lớp này dao động mạnh. Tập dev nhỏ (25 review SPAM-1)
+nên việc chọn mô hình theo dev có thể bị may rủi. Một phần review bị cắt ở 300 ký tự. Danh sách viết tắt, chủ đề và các ngưỡng dấu hiệu do nhóm tự đặt.
+Mô hình túi từ không hiểu ngữ cảnh dài hay giọng mỉa mai. Số liệu học sâu lấy từ bài báo, không chạy lại.
 
-\textbf{Hướng mở rộng.} Fine-tune PhoBERT trên cùng dữ liệu và ghép với các dấu hiệu cách viết, chỉnh ngưỡng quyết định của tác vụ 1 để bắt được nhiều spam hơn khi cần, và
-gán nhãn lại các review ngắn bị mâu thuẫn.
+\textbf{Hướng mở rộng.} Chọn tham số bằng kiểm định chéo trên train thay vì chỉ dựa vào dev, fine-tune PhoBERT trên cùng dữ liệu và ghép với các dấu hiệu cách viết,
+và gán nhãn lại các review ngắn bị mâu thuẫn.
 
 \textbf{Tài liệu tham khảo.}
 \begin{itemize}[leftmargin=1.2cm]
