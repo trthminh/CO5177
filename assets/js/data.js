@@ -101,8 +101,8 @@ window.SITE_DATA = {
           detail: "Final model (tuned HistGradientBoosting, threshold 0.364) tested once: PR-AUC 0.775, F1 0.707, recall 0.775; permutation importance and error analysis." }
       ],
       owner: "Trần Lê Hoàng Long",
-      status: "in-progress", // planned | in-progress | done
-      links: { notebook: "notebooks/tabular.ipynb", report: "reports/tabular-report.pdf", video: null },
+      status: "done", // planned | in-progress | done
+      links: { notebook: "notebooks/tabular.ipynb", report: "reports/tabular-report.pdf", video: "https://youtu.be/eI8fZrkkk-U" },
       results: [
         { model: "Baseline (majority class)", metric: "PR-AUC (test)", value: "0.277" },
         { model: "HistGradientBoosting, tuned, threshold 0.364", metric: "PR-AUC (test)", value: "0.775" },
