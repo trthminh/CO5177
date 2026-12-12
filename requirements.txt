@@ -2,7 +2,7 @@
 # Cài đặt: pip install -r requirements.txt
 # Google Colab đã có sẵn các thư viện này; file dùng khi chạy notebook trên máy cá nhân.
 # Đã chạy thử notebooks/timeseries.ipynb với: numpy 2.2.6, pandas 2.2.3, scipy 1.14.1,
-# scikit-learn 1.5.2, statsmodels 0.14.4, plotly 5.24.1.
+# scikit-learn 1.5.2, matplotlib 3.11.2.
 
 # Xử lý dữ liệu
 numpy==2.2.6   # pinned with scikit-learn: HistGradientBoosting results depend on both versions
@@ -11,13 +11,13 @@ scipy>=1.11
 
 # Mô hình và thống kê
 scikit-learn==1.5.2   # the report numbers come from this version (1.6 changes HistGradientBoosting slightly)
-statsmodels>=0.14
 
 # Xử lý tiếng Việt (notebooks/text.ipynb)
 underthesea>=6.8
 
 # Trực quan hóa
-plotly>=5.15
+plotly>=5.15       # notebooks tabular, text
+matplotlib>=3.7    # notebooks/timeseries.ipynb
 
 # Chạy notebook trên máy
 jupyterlab
