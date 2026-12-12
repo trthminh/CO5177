@@ -178,7 +178,7 @@ sài ok & 1 SPAM-3 & 1 NO-SPAM\\
 Trong riêng tập train có 5 nội dung mâu thuẫn (in đậm, 13 review).
 
 \textbf{Quyết định:} bỏ 13 review này khỏi tập train, vì không mô hình nào học được hai nhãn khác nhau cho cùng một câu. Chỉ dùng mâu thuẫn tìm thấy trong train,
-không dùng nhãn của dev hay test để sửa train. Giữ nguyên dev và test, và đo riêng ảnh hưởng của 45 review trùng (mục~\ref{sec:text-eval}).
+không dùng nhãn của dev hay test để sửa train. Giữ nguyên dev và test để so sánh được với bài báo, vì 45 review trùng chỉ là 1.1\% của test.
 
 %======================================================================
 \section{Phân tích khám phá (EDA)}
@@ -340,7 +340,7 @@ tôi không thể trông đợi gì hơn. Cảm ơn nhà cung cấp, \ldots''. n
 Phát hiện & Quyết định\\
 \midrule
 317 review không ở dạng NFC & Chuẩn hóa NFC\\
-5 nội dung bị gán nhãn mâu thuẫn trong train, 45 review test trùng train & Bỏ 13 review khỏi train, đo ảnh hưởng của phần trùng\\
+5 nội dung bị gán nhãn mâu thuẫn trong train, 45 review test trùng train & Bỏ 13 review khỏi train, giữ nguyên dev và test\\
 26\% spam, SPAM-1 chỉ 1.4\% (Hình~\ref{fig:text-labels}) & Thước đo F1-macro, thử trọng số lớp\\
 93.5\% review là 5 sao (Hình~\ref{fig:text-rating}) & Đặc trưng yếu, thử khi chọn mô hình\\
 Độ dài khác nhau giữa các lớp nhưng chồng lấn (Hình~\ref{fig:text-length}) & Không dùng làm đặc trưng riêng\\
@@ -502,9 +502,7 @@ Của nhóm (Linear SVM, tiếng + ký tự) & 87.4 & 84.3 & 87.8 & \textbf{76.1
 \end{table}
 
 \textbf{Nhận xét.} Ở tác vụ 1, F1-macro 84.3 gấp đôi mốc cơ sở, cao hơn TextCNN, LSTM, GRU 6.4 đến 7.1 điểm, thấp hơn BERT4News 1.9 điểm và PhoBERT 2.6 điểm.
-Ở tác vụ 2, F1-macro 76.1 cao nhất bảng, hơn PhoBERT 3.9 điểm. Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU. Bỏ 42 review test có bản sao
-trong train (45 review ở mục~\ref{sec:text-dup}, trừ 3 review trùng với các review đã bị bỏ khỏi train), F1-macro chỉ giảm 0.1 và 0.2 điểm, nên phần trùng
-không thổi phồng kết quả.
+Ở tác vụ 2, F1-macro 76.1 cao nhất bảng, hơn PhoBERT 3.9 điểm. Mô hình huấn luyện vài giây trên CPU, trong khi PhoBERT cần GPU.
 
 \subsection{Mỗi lớp được nhận ra tốt đến đâu?}
 \label{sec:text-per-class}
