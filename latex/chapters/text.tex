@@ -520,8 +520,32 @@ review thường. SPAM-1 chỉ có 61 review test nhưng đạt F1 70.4 nhờ c�
 F1-macro chính là trung bình các F1 này: (91.2 + 77.4) / 2 = 84.3 ở tác vụ 1 và (92.4 + 70.4 + 58.9 + 82.9) / 4 = 76.1 ở tác vụ 2.
 
 \subsection{Mô hình sai ở đâu?}
-Mô hình sai 502 trên 3974 review test (12.6\%) ở tác vụ 1. Tỷ lệ đoán đúng theo loại: NO-SPAM 91.1\%, SPAM-3 85.0\%, SPAM-1 70.5\%, SPAM-2 62.7\%.
-Đọc các review bị đoán sai thấy ba kiểu lỗi:
+Mô hình tác vụ 1 chỉ trả lời SPAM hay NO-SPAM. Recall 77.8\% ở mục~\ref{sec:text-per-class} cho biết mô hình bỏ sót khoảng 1/5 review spam, nhưng không cho biết
+bỏ sót \textbf{loại spam nào}. Vì mỗi review test vẫn còn nhãn loại gốc (cột \texttt{SpamLabel}), ta chia review test theo loại gốc rồi tính tỷ lệ mô hình tác vụ 1
+đoán đúng trong từng loại: với NO-SPAM, đúng là đoán NO-SPAM; với ba loại spam, đúng là đoán SPAM (không cần đúng loại). Kết quả ở Bảng~\ref{tab:text-errors}.
+
+\begin{table}[H]
+\centering
+\caption{Tác vụ 1: tỷ lệ đoán đúng theo loại gốc của review test}
+\label{tab:text-errors}
+\small
+\begin{tabular}{lrlrr}
+\toprule
+Loại gốc & Số review test & Đúng khi đoán & Số đoán đúng & \% đúng\\
+\midrule
+NO-SPAM & 2867 & NO-SPAM & 2611 & 91.1\\
+SPAM-1 & 61 & SPAM & 43 & 70.5\\
+\textbf{SPAM-2} & \textbf{319} & \textbf{SPAM} & \textbf{200} & \textbf{62.7}\\
+SPAM-3 & 727 & SPAM & 618 & 85.0\\
+\midrule
+Tổng & 3974 & & 3472 & 87.4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Nhận xét.} \textbf{SPAM-2 là loại spam bị bỏ sót nhiều nhất}: 119 trên 319 review bị coi là review thường. SPAM-3 được nhận ra 85.0\%, SPAM-1 70.5\%
+(chỉ 61 review nên dao động nhiều). Cộng lại 43 + 200 + 618 = 861 trên 1107 review spam, đúng bằng recall 77.8\%; dòng tổng 3472 / 3974 = 87.4\% là accuracy.
+Muốn bắt spam tốt hơn thì cần cải thiện SPAM-2 trước. Mô hình sai 502 review (12.6\%); đọc các review bị đoán sai thấy ba kiểu lỗi:
 \begin{itemize}[leftmargin=1.2cm]
     \item \textbf{SPAM-2 giống review thường:} ``Lần đầu mua nhưng rất ưng ý, bao hàng rất chắc chắn. Màu thì mình chưa thử chất lượng nhưng bao bì và đóng gói rất đẹp \ldots''
           bị đoán là NO-SPAM.
