@@ -116,23 +116,38 @@ window.SITE_DATA = {
       type: "Time series",
       title: "Time Series Analysis and Forecasting",
       summary: "Forecasting hourly traffic volume on Interstate 94 (Minneapolis – St Paul, USA) from history, weather and holidays.",
-      problem: "Time series regression: forecast traffic_volume one hour ahead. Data is split into train/validation/test chronologically (no shuffling); Scikit-learn models using lag features, rolling means, hour/weekday/holiday flags and the previous hour's weather are compared with naive baselines, a linear model with an hour-of-week encoding and a SARIMAX model with weekly Fourier terms, using MAE (with block-bootstrap confidence intervals) and a 1–24 h horizon experiment.",
+      problem: "Time series regression: forecast traffic_volume one hour ahead, using only what is known at the end of the previous hour. The series is cleaned into one row per hour, split chronologically into train / validation / test (no shuffling), and explored on the training set only. The findings lead to lag, rolling, calendar, holiday and previous-hour weather features. Ridge, Random Forest and HistGradientBoosting are compared with simple baselines (same hour last week, yesterday, previous hour) using MAE, then the chosen model is tested once and extended to forecasts 1–24 hours ahead.",
       dataset: {
         name: "Metro Interstate Traffic Volume",
         url: "https://www.kaggle.com/datasets/pooriamst/metro-interstate-traffic-volume",
         samples: "48,204 hourly records (Oct 2012 – Sep 2018)",
         features: "9 columns: date_time, traffic_volume (target), holiday, temp, rain_1h, snow_1h, clouds_all, weather_main, weather_description",
-        description: "Westbound I-94 traffic volume from MnDOT ATR station 301, with hourly weather and holiday information (CC BY 4.0, originally from the UCI Machine Learning Repository). The data contains duplicated and missing hours, which makes it suitable for practising reindexing, causal gap filling, outlier detection and categorical encoding."
+        description: "Westbound I-94 traffic volume from MnDOT ATR station 301, with hourly weather and holiday information (CC BY 4.0, originally from the UCI Machine Learning Repository). The data contains duplicated and missing hours, impossible weather values and holiday names written on the midnight row only."
       },
+      workflow: [
+        { title: "Data loading and checks",
+          detail: "Read 48,204 hourly rows; found 15.8% duplicated hours, a gap of almost a year in 2014–2015 and impossible weather values (0 K, 9,831 mm of rain in one hour)." },
+        { title: "Cleaning",
+          detail: "Merged duplicated hours, kept Jan 2016 – Sep 2018 (24,096 consecutive hours), set impossible values to missing, filled short gaps with the previous hour only, and spread holiday names to all 24 hours of the day." },
+        { title: "Chronological split",
+          detail: "Train Jan 2016 – Nov 2017, validation Dec 2017 – Apr 2018, test May – Sep 2018; all exploration uses the training set only." },
+        { title: "Exploratory analysis",
+          detail: "Hour of day explains 78.7% of the variation and hour × weekday 94.2%; traffic is closest to the same hour last week (r = 0.94); moderate snow lowers traffic by 21% and six major holidays by 33–48%." },
+        { title: "Features and models",
+          detail: "Lags 1, 2, 24 and 168 h, 24 h rolling mean and spread, sin/cos calendar, two holiday flags and previous-hour weather; Ridge, Random Forest and HistGradientBoosting tuned with TimeSeriesSplit, compared by MAE." },
+        { title: "Evaluation",
+          detail: "Final model (tuned HistGradientBoosting) tested once: MAE 130.8 vehicles/hour, 49% lower than the same-hour-last-week baseline (257.2); 24 h ahead MAE 173.8." }
+      ],
       owner: "Trương Thanh Minh",
       status: "done",
       links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: "https://youtu.be/BEAFFN4C_YE" },
       results: [
-        { model: "HistGradientBoosting (tuned), final", metric: "Test MAE (vehicles/hour)", value: "130.8" },
-        { model: "HistGradientBoosting (tuned), final", metric: "Test skill vs same hour last week (MAE)", value: "+49.2%" },
         { model: "Seasonal naive (same hour last week)", metric: "Test MAE (vehicles/hour)", value: "257.2" },
+        { model: "HistGradientBoosting (tuned), final", metric: "Test MAE (vehicles/hour)", value: "130.8" },
         { model: "HistGradientBoosting, 24 h ahead", metric: "Test MAE (vehicles/hour)", value: "173.8" },
-        { model: "SARIMAX(1,0,0) + weekly Fourier K=63", metric: "Validation MAE (vehicles/hour)", value: "206.3" }
+        { model: "HistGradientBoosting (tuned)", metric: "Validation MAE (vehicles/hour)", value: "185.7" },
+        { model: "Ridge + hour-of-week one-hot", metric: "Validation MAE (vehicles/hour)", value: "188.9" },
+        { model: "Ridge + sin/cos calendar", metric: "Validation MAE (vehicles/hour)", value: "329.1" }
       ]
     }
   ]
