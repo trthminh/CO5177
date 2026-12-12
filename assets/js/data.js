@@ -125,7 +125,7 @@ window.SITE_DATA = {
         description: "Westbound I-94 traffic volume from MnDOT ATR station 301, with hourly weather and holiday information (CC BY 4.0, originally from the UCI Machine Learning Repository). The data contains duplicated and missing hours, which makes it suitable for practising reindexing, causal gap filling, outlier detection and categorical encoding."
       },
       owner: "Trương Thanh Minh",
-      status: "in-progress",
+      status: "done",
       links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: "https://youtu.be/BEAFFN4C_YE" },
       results: [
         { model: "HistGradientBoosting (tuned), final", metric: "Test MAE (vehicles/hour)", value: "130.8" },
