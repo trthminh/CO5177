@@ -52,7 +52,7 @@ window.SITE_DATA = {
       type: "Text",
       title: "Text Data Analysis",
       summary: "Detecting spam reviews on Vietnamese e-commerce sites: is a review spam, and which kind (fake praise, shop/delivery only, or not a review at all)?",
-      problem: "Supervised text classification on Vietnamese reviews, with two tasks: spam vs not spam (task 1) and four classes NO-SPAM / SPAM-1 fake review / SPAM-2 shop or delivery only / SPAM-3 not a review (task 2). EDA is done on the training set only and shows that standard text cleaning erases many spam signals (emoji, repeated letters, gibberish, empty reviews). The representation and settings of each task are chosen by 3-fold cross-validation on the training set, because the dev set has only 25 fake reviews. The final model is the same pipeline for both tasks: word 1-2 gram and character 1-5 gram TF-IDF, 10 hand-crafted signals and the star rating, with a linear SVM (C = 0.3), trained separately on the labels of each task. Both models are compared with a majority-class baseline and with the five deep learning models of the original paper (TextCNN, LSTM, GRU, PhoBERT, BERT4News) using macro F1 on the official test set.",
+      problem: "Supervised text classification on Vietnamese reviews, with two tasks: spam vs not spam (task 1) and four classes NO-SPAM / SPAM-1 fake review / SPAM-2 shop or delivery only / SPAM-3 not a review (task 2). Quality checks fix Unicode (NFC) and drop 13 training reviews whose identical text has conflicting labels. EDA on the training set shows strong class imbalance and that spam differs mostly in writing style (very short, no diacritics, repeated letters) and in two-syllable phrases, which leads to word 1-2 gram plus character 1-5 gram TF-IDF with a class-weighted linear SVM. Configurations are compared one change at a time on the dev set, and the final model is compared with a majority-class baseline and the five deep learning models of the original paper using macro F1 on the official test set.",
       dataset: {
         name: "UIT-ViSpamReviews v1",
         url: "https://github.com/sonlam1102/vispamdetection",
@@ -61,14 +61,14 @@ window.SITE_DATA = {
         description: "Vietnamese product reviews from major e-commerce platforms, labelled by three trained annotators (Cohen's kappa 0.72 for task 1, 0.68 for task 2). Van Dinh, Luu and Nguyen, ACIIDS 2022; CC BY-NC 4.0."
       },
       owner: "Tô Anh Phát",
-      status: "in-progress",
-      links: { notebook: "notebooks/text.ipynb", report: "reports/text-report.pdf", video: null },
+      status: "done",
+      links: { notebook: "notebooks/text.ipynb", report: "reports/text-report.pdf", video: "https://youtu.be/d4u5N8hbYts" },
       results: [
         { model: "Baseline (always NO-SPAM), task 1", metric: "Macro F1 (test)", value: "41.9" },
-        { model: "Word + char TF-IDF + signals + Linear SVM, task 1", metric: "Macro F1 (test)", value: "85.4" },
+        { model: "Word + char TF-IDF + Linear SVM, task 1", metric: "Macro F1 (test)", value: "84.3" },
         { model: "BERT4News (paper), task 1", metric: "Macro F1 (test)", value: "86.2" },
         { model: "PhoBERT (paper), task 1", metric: "Macro F1 (test)", value: "86.9" },
-        { model: "Word + char TF-IDF + signals + Linear SVM, task 2", metric: "Macro F1 (test)", value: "76.3" },
+        { model: "Word + char TF-IDF + Linear SVM, task 2", metric: "Macro F1 (test)", value: "76.1" },
         { model: "PhoBERT (paper), task 2", metric: "Macro F1 (test)", value: "72.2" }
       ]
     },
