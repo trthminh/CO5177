@@ -6,6 +6,7 @@
 - `cover.tex`: trang bìa.
 - `chapters/text.tex`, `chapters/tabular.tex`, `chapters/timeseries.tex`: mỗi thành viên chỉ sửa chương của mình.
 - `standalone/*-report.tex`: file biên dịch báo cáo PDF riêng của từng mảng.
+- `slides/timeseries-slides-hcmut.pptx`: slide Time series theo phong cách HCMUT, khớp notebook matplotlib hiện tại; dựng bằng `.venv/Scripts/python.exe scripts/build_slides_timeseries.py`. Hình báo cáo trong `figures/timeseries/` xuất từ notebook bằng `.venv/Scripts/python.exe scripts/export_figures_timeseries.py`; hình slide (chữ to hơn) trong `figures/timeseries/slides/` vẽ lại bằng `.venv/Scripts/python.exe scripts/export_slide_figures_timeseries.py` (chạy lại một bản sao notebook, khoảng 6 phút).
 - `figures/`: hình xuất từ notebook (đã có `hcmut-logo.png` cho trang bìa).
 - `build/` (tự sinh, không commit): file trung gian và PDF khi biên dịch.
 
