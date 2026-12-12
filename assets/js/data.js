@@ -126,7 +126,7 @@ window.SITE_DATA = {
       },
       owner: "Trương Thanh Minh",
       status: "in-progress",
-      links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: null },
+      links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: "https://youtu.be/BEAFFN4C_YE" },
       results: [
         { model: "HistGradientBoosting (tuned), final", metric: "Test MAE (vehicles/hour)", value: "130.8" },
         { model: "HistGradientBoosting (tuned), final", metric: "Test skill vs same hour last week (MAE)", value: "+49.2%" },
