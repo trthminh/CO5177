@@ -5,7 +5,7 @@
 % Cách viết số theo chuẩn chung của nhóm: dấu chấm thập phân, khoảng trắng hẹp (\,) tách hàng nghìn từ 5 chữ số
 \sloppy % tên cột dài trong \texttt không ngắt dòng được; \fussy ở cuối chương trả lại mặc định
 
-Trong chương này, số thập phân dùng dấu chấm; hàng nghìn tách bằng khoảng trắng.
+Trong chương này, số thập phân dùng dấu chấm và hàng nghìn được tách bằng khoảng trắng.
 
 \section{Bài toán và mục tiêu}
 Khi khách hủy phòng sát ngày đến, khách sạn thường không kịp bán lại phòng đó. Nếu biết trước booking nào dễ bị hủy,
@@ -14,18 +14,18 @@ Chương này dự đoán một booking có bị hủy hay không (\texttt{is\_c
 gồm số ngày đặt trước, số đêm, số khách, kênh bán, loại đặt cọc, giá phòng và lịch sử của khách.
 
 Số booking bị hủy ít hơn hẳn số booking không hủy, nên độ chính xác (accuracy) không phản ánh đúng khả năng phát hiện booking hủy.
-Các mô hình vì vậy được so sánh chủ yếu bằng \textbf{PR-AUC} (average precision) và \textbf{F1 của lớp hủy} trên tập validation;
-accuracy chỉ để tham khảo. Mô hình được chọn chỉ được đánh giá một lần trên tập test.
+Vì vậy, các mô hình được so sánh chủ yếu bằng PR-AUC (average precision) và F1 của lớp hủy trên tập validation,
+còn accuracy chỉ để tham khảo. Mô hình được chọn chỉ được đánh giá một lần trên tập test.
 
 \section{Tập dữ liệu}
 \begin{itemize}[leftmargin=1.5cm]
     \item Tên: Hotel Booking Demand, bản TidyTuesday ngày 11/02/2020 (giống hệt bản trên Kaggle).
-    \item Nguồn: \url{https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11};
-          notebook tải trực tiếp file \texttt{hotels.csv} nên không cần API key.
+    \item Nguồn: \url{https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11}.
+          Notebook tải trực tiếp file \texttt{hotels.csv} nên không cần API key.
     \item Thu thập: trích từ hệ thống quản lý khách sạn (PMS) của hai khách sạn ở Bồ Đào Nha, một resort ở vùng Algarve
           (H1, 40\,060 booking) và một khách sạn trong thành phố Lisbon (H2, 79\,330 booking), gồm mọi booking có ngày đến
           từ tháng 7/2015 đến tháng 8/2017, kể cả booking đã hủy. Thông tin nhận dạng khách hàng đã bị xóa.
-    \item Kích thước: 119\,390 dòng, 32 cột; mỗi dòng là một booking.
+    \item Kích thước: 119\,390 dòng và 32 cột, mỗi dòng là một booking.
     \item Biến mục tiêu: \texttt{is\_canceled}, 37.0\% booking bị hủy trên dữ liệu gốc.
     \item Giá trị thiếu: 129\,425 ô, nằm ở \texttt{company} (94.3\%), \texttt{agent} (13.7\%), \texttt{country} (0.4\%)
           và \texttt{children} (4 ô).
@@ -33,14 +33,14 @@ accuracy chỉ để tham khảo. Mô hình được chọn chỉ được đán
           Data in Brief 22 (2019) 41--49.
 \end{itemize}
 
-\textbf{Chọn cột theo thời điểm dự đoán.} Từng cột được kiểm tra xem đã có tại lúc đặt phòng hay chỉ được ghi sau đó.
+Vì mô hình phải dự đoán ngay lúc khách đặt phòng, từng cột được kiểm tra xem đã có tại thời điểm đó hay chỉ được ghi sau.
 Bốn cột chỉ có sau khi đặt nên bị loại: \texttt{reservation\_status} và \texttt{reservation\_status\_date} (chính là kết quả hủy hay không
 và ngày ghi kết quả), \texttt{assigned\_room\_type} (loại phòng thực nhận lúc check-in) và \texttt{booking\_changes}
 (số lần sửa booking cho đến lúc check-in hoặc hủy). \texttt{arrival\_date\_year} cũng bị loại vì chỉ gồm các năm 2015--2017,
-không dùng được cho năm sau. Còn lại 26 đặc trưng gồm 15 cột số và 11 cột phân loại; \texttt{agent} và \texttt{company}
-lưu dưới dạng số nhưng là mã ID của đại lý và công ty, nên được xếp vào nhóm phân loại. Hai cột \texttt{country} và
-\texttt{required\_car\_parking\_spaces} được giữ lại nhưng có dấu hiệu chỉ được ghi đầy đủ lúc check-in; mục~\ref{sec:tab-suspect}
-đo ảnh hưởng của chúng.
+không dùng được cho năm sau. Còn lại 26 đặc trưng gồm 15 cột số và 11 cột phân loại. Trong đó \texttt{agent} và \texttt{company}
+được lưu dưới dạng số nhưng thật ra là mã ID của đại lý và công ty, nên được xếp vào nhóm phân loại. Hai cột \texttt{country} và
+\texttt{required\_car\_parking\_spaces} được giữ lại, dù có dấu hiệu chỉ được ghi đầy đủ lúc check-in. Mục~\ref{sec:tab-suspect}
+sẽ đo ảnh hưởng của hai cột này.
 
 \section{Kiểm tra chất lượng dữ liệu}
 Phần kiểm tra chất lượng và EDA chạy trên toàn bộ dữ liệu vì chỉ để mô tả. Các lựa chọn xử lý rút ra từ đây đều được kiểm chứng lại
@@ -55,28 +55,28 @@ trên tập validation, còn mọi thống kê mà mô hình dùng (median, danh
 Vấn đề & Quy mô & Cách xử lý\\
 \midrule
 Thiếu \texttt{company}, \texttt{agent} & 94.3\% và 13.7\% số dòng & Giữ thành một giá trị riêng \texttt{"missing"}, thêm hai cột cờ \texttt{has\_company}, \texttt{has\_agent}\\
-Thiếu \texttt{country}, \texttt{children} & 488 và 4 ô & Cùng cách trên; riêng \texttt{children} điền bằng median của tập train\\
-Dòng trùng hoàn toàn & 31\,994 dòng (26.8\%); 34\,050 dòng khi bỏ các cột bị loại & Bỏ trước khi chia tập\\
+Thiếu \texttt{country}, \texttt{children} & 488 và 4 ô & Cùng cách trên, riêng \texttt{children} điền bằng median của tập train\\
+Dòng trùng hoàn toàn & 31\,994 dòng (26.8\%), tăng lên 34\,050 dòng khi bỏ các cột bị loại & Bỏ trước khi chia tập\\
 \texttt{adr} âm hoặc quá lớn & 1 dòng $-6.38$, 1 dòng 5400 & Bỏ (khoảng hợp lệ 0--1000)\\
 Booking không có khách & 180 dòng & Bỏ bằng quy tắc trên nhiều cột\\
 \texttt{meal = Undefined} & 1169 dòng & Gộp với \texttt{SC} (không có gói ăn)\\
-Đuôi phải dài (\texttt{lead\_time}, \texttt{adr}, số đêm) & tới 737 ngày, 50 đêm & Giữ nguyên; dùng \texttt{log1p} và \texttt{RobustScaler}\\
+Đuôi phải dài (\texttt{lead\_time}, \texttt{adr}, số đêm) & tới 737 ngày, 50 đêm & Giữ nguyên, dùng \texttt{log1p} và \texttt{RobustScaler}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Giá trị thiếu.} Việc thiếu dữ liệu ở đây không xảy ra ngẫu nhiên. Booking không có \texttt{company} bị hủy 38.2\%,
+Các ô thiếu ở đây không xảy ra ngẫu nhiên. Booking không có \texttt{company} bị hủy 38.2\%,
 trong khi booking có \texttt{company} chỉ hủy 17.5\%. Với \texttt{agent} thì ngược lại: không qua đại lý hủy 24.7\%, có đại lý hủy 39.0\%.
 Ô trống ở \texttt{agent} hay \texttt{company} thực chất có nghĩa là booking không đặt qua đại lý hoặc công ty nào,
 nên các ô này được giữ lại như một loại thông tin thay vì điền bằng giá trị khác.
 
-\textbf{Dòng trùng.} Dataset không có mã booking, nên khi một đoàn đặt nhiều phòng giống nhau thì các phòng đó trở thành
+Dataset không có mã booking, nên khi một đoàn đặt nhiều phòng giống nhau thì các phòng đó trở thành
 nhiều dòng giống hệt nhau. Các bản sao khác hẳn phần còn lại: 63.1\% bị hủy (so với 27.5\%), 42.3\% là Non Refund (so với 1.2\%)
 và 46.5\% thuộc phân khúc Groups (so với 5.7\%). Có tới 13\,549 trong 14\,587 booking Non Refund là bản sao.
 Nếu giữ lại, cùng một booking có thể nằm ở cả tập train và tập test, làm kết quả đánh giá cao hơn thực tế, nên các dòng trùng bị bỏ.
 Sau khi làm sạch còn 85\,175 booking và tỷ lệ hủy giảm từ 37.0\% xuống 27.7\%.
 
-\textbf{Outlier.} Quy tắc IQR không phù hợp với các cột đếm. Ví dụ ở \texttt{adults}, $Q_1 = Q_3 = 2$ nên mọi booking
+Khi tìm outlier, quy tắc IQR không phù hợp với các cột đếm. Ví dụ ở \texttt{adults}, $Q_1 = Q_3 = 2$ nên mọi booking
 không phải 2 người lớn đều bị coi là outlier (24.9\% số dòng). Các giá trị lớn còn lại như booking đoàn 55 người lớn
 hay booking ở hơn 30 đêm vẫn có thể xảy ra, nên được giữ nguyên.
 
@@ -100,8 +100,8 @@ Dòng trùng làm các nhóm đặt sớm bị phóng đại: nếu tính trên 
 \label{fig:tab-q1}
 \end{figure}
 
-Như vậy thời gian đặt trước liên hệ rõ với việc hủy phòng, nhưng quan hệ này không tuyến tính và khác nhau giữa hai khách sạn.
-Đây là lý do các mô hình dạng cây được kỳ vọng cho kết quả tốt hơn mô hình tuyến tính.
+Thời gian đặt trước liên hệ rõ với việc hủy phòng, nhưng quan hệ này không tuyến tính và khác nhau giữa hai khách sạn.
+Mô hình tuyến tính khó mô tả được kiểu quan hệ như vậy, nên nhiều khả năng mô hình dạng cây sẽ cho kết quả tốt hơn.
 
 \subsection{Câu hỏi 2: Vì sao booking Non Refund lại bị hủy nhiều nhất?}
 Thông thường khách đã trả tiền không hoàn lại sẽ ít hủy, nhưng trong dữ liệu booking Non Refund bị hủy 99.4\%.
@@ -127,7 +127,7 @@ cho thấy các bản sao hầu hết là booking không có yêu cầu nào.
 \begin{figure}[H]
 \centering
 \figureplaceholder{tabular/tabular_q3_requests.png}{Tỷ lệ hủy theo số yêu cầu đặc biệt và loại khách.}
-\caption{Chỉ một yêu cầu đặc biệt đã làm tỷ lệ hủy của khách mới giảm từ 34.7\% xuống 23.2\%; khách quen hủy 7.7\% so với 28.5\% ở khách mới.}
+\caption{Chỉ một yêu cầu đặc biệt đã làm tỷ lệ hủy của khách mới giảm từ 34.7\% xuống 23.2\%, còn khách quen chỉ hủy 7.7\% so với 28.5\% ở khách mới.}
 \label{fig:tab-q3}
 \end{figure}
 
@@ -155,7 +155,7 @@ Test & 12\,777 & 27.7\%\\
 \end{table}
 
 \subsection{Mã hóa và chuẩn hóa}
-Cột số được điền bằng median của tập train và chuẩn hóa bằng \texttt{RobustScaler}; cách này dùng median và IQR nên ít bị ảnh hưởng
+Cột số được điền bằng median của tập train và chuẩn hóa bằng \texttt{RobustScaler}. Cách chuẩn hóa này dùng median và IQR nên ít bị ảnh hưởng
 bởi các giá trị lớn ở đuôi phân phối. Cột phân loại được mã hóa one-hot, những giá trị chiếm dưới 1\% tập train được gộp thành một cột,
 nhờ đó \texttt{country}, \texttt{agent} và \texttt{company} không sinh ra hàng trăm cột. Tháng đến có thứ tự tự nhiên nên được mã hóa
 bằng \texttt{OrdinalEncoder} theo thứ tự tháng. Sau tiền xử lý có 81 cột đầu vào cho mô hình.
@@ -259,10 +259,10 @@ chẳng hạn một booking nửa thuộc City Hotel nửa thuộc Resort Hotel.
 \label{sec:tab-suspect}
 Hai cột còn lại trong tập đặc trưng có dấu hiệu bất thường. Sau khi làm sạch, 7268 booking có yêu cầu chỗ đỗ xe và không booking nào bị hủy.
 Với \texttt{country}, booking bị thiếu chỉ hủy 6.3\% (445 booking), khách Bồ Đào Nha (PRT) hủy 35.8\% và khách các nước khác hủy 24.1\%.
-Nếu booking hủy hay bị bỏ trống quốc gia thì nhóm thiếu phải hủy nhiều nhất, nhưng ở đây lại hủy ít nhất. Mẫu này khớp hơn với
-giả thuyết quốc gia được ghi tạm là PRT lúc đặt và chỉ được sửa lại khi khách check-in. Dữ liệu không có thời điểm ghi của từng cột
-nên không kiểm chứng trực tiếp được; thay vào đó, mô hình đã tinh chỉnh được huấn luyện lại sau khi bỏ lần lượt từng cột
-để đo mức phụ thuộc của nó vào các cột này (Bảng~\ref{tab:tab-suspect}).
+Nếu booking hủy hay bị bỏ trống quốc gia thì nhóm thiếu phải hủy nhiều nhất, nhưng ở đây lại hủy ít nhất. Hiện tượng này phù hợp hơn với
+giả thuyết quốc gia được ghi tạm là PRT lúc đặt và chỉ được sửa lại khi khách check-in. Dữ liệu không ghi thời điểm cập nhật của từng cột
+nên không kiểm chứng trực tiếp được. Thay vào đó, mô hình đã tinh chỉnh được huấn luyện lại, mỗi lần bỏ đi một cột,
+để xem mô hình phụ thuộc vào các cột này đến mức nào (Bảng~\ref{tab:tab-suspect}).
 
 \begin{table}[H]
 \centering
@@ -283,7 +283,7 @@ Không bỏ cột nào & 0.783 & 0.905\\
 \end{table}
 
 Bỏ cả hai cột nghi ngờ làm PR-AUC giảm từ 0.783 xuống 0.696. \texttt{total\_of\_special\_requests} cũng quan trọng, nhưng tỷ lệ hủy
-giảm dần theo số yêu cầu chứ không về hẳn 0, nên ít đáng ngờ hơn; \texttt{days\_in\_waiting\_list} gần như không ảnh hưởng.
+giảm dần theo số yêu cầu chứ không về hẳn 0, nên ít đáng ngờ hơn. Còn \texttt{days\_in\_waiting\_list} thì gần như không ảnh hưởng gì.
 Vì dữ liệu không đủ để khẳng định có rò rỉ, mô hình cuối vẫn giữ hai cột này, nhưng kết quả khi bỏ chúng được báo cáo thêm
 ở mục~\ref{sec:tab-robust}.
 
@@ -310,7 +310,7 @@ HGB tinh chỉnh + ngưỡng & validation & 0.660 & 0.782 & 0.715 & 0.783 & 0.90
 
 Kết quả trên tập test chỉ thấp hơn validation tối đa 0.011, nên mô hình không bị overfit lên tập validation (Bảng~\ref{tab:tab-results}).
 So với baseline, PR-AUC tăng từ 0.277 lên 0.775 và F1 từ 0 lên 0.707, trong khi accuracy chỉ tăng từ 72.3\% lên 82.2\%.
-Trong 3537 booking bị hủy ở tập test, mô hình phát hiện được 2741 booking (77.5\%); đổi lại có 1481 trong 9240 booking
+Trong 3537 booking bị hủy ở tập test, mô hình phát hiện được 2741 booking (77.5\%). Đổi lại, có 1481 trong 9240 booking
 không hủy (16.0\%) bị cảnh báo nhầm (Hình~\ref{fig:tab-confusion}).
 
 \begin{figure}[H]
@@ -333,14 +333,14 @@ chỉ còn rất ít booking Non Refund.
 \label{fig:tab-importance}
 \end{figure}
 
-\textbf{Phân tích lỗi.} 796 booking hủy bị bỏ sót có đặc điểm giống các booking ít khả năng hủy: trung vị thời gian đặt trước
+Xem kỹ các lỗi thì 796 booking hủy bị bỏ sót có đặc điểm giống các booking ít khả năng hủy: trung vị thời gian đặt trước
 chỉ 35 ngày (so với 94 ngày ở các booking hủy được phát hiện) và 66.3\% có yêu cầu đặc biệt (so với 32.0\%).
-Lý do hủy của các booking này, như thay đổi kế hoạch hay ốm đau, không có trong dữ liệu đặt phòng,
-nên đây là giới hạn của dữ liệu hơn là của mô hình.
+Lý do hủy của các booking này, như thay đổi kế hoạch hay ốm đau, không được ghi trong dữ liệu đặt phòng,
+nên với dữ liệu hiện có thì mô hình khó mà nhận ra được.
 
 \subsection{Kết quả trên test có quá lạc quan không?}
 \label{sec:tab-robust}
-Ba thí nghiệm kiểm tra xem PR-AUC 0.775 có cao hơn mức đạt được khi dùng thật hay không. Thứ nhất, mô hình ``bảo thủ'' bỏ
+Ba thí nghiệm kiểm tra xem PR-AUC 0.775 có cao hơn mức đạt được khi dùng thật hay không. Thứ nhất, mô hình bảo thủ bỏ
 \texttt{country} và \texttt{required\_car\_parking\_spaces}, dùng cùng siêu tham số, chọn lại ngưỡng bằng cross-validation trên train
 (0.315) và được chấm trên cùng tập test. Thứ hai, dữ liệu được chia theo thời gian: học trên 54\,024 booking có ngày đến trước 01/01/2017
 và kiểm tra trên 31\,151 booking năm 2017, cùng mô hình và ngưỡng 0.364, so với một lần chia ngẫu nhiên có đúng cùng kích thước.
@@ -372,21 +372,21 @@ Học trước 2017, kiểm tra năm 2017 & 0.684 & 0.563 & 0.618 & 0.684 & 0.83
 \end{figure}
 
 Bỏ hai cột nghi ngờ làm PR-AUC giảm từ 0.775 xuống 0.687 và F1 từ 0.707 xuống 0.623. Chia theo thời gian cho PR-AUC 0.684 và F1 0.618,
-so với 0.779 và 0.713 khi chia ngẫu nhiên cùng kích thước; recall giảm mạnh nhất, từ 0.779 xuống 0.563. Một phần lý do là tỷ lệ hủy
+so với 0.779 và 0.713 khi chia ngẫu nhiên cùng kích thước. Recall giảm mạnh nhất, từ 0.779 xuống 0.563. Một phần lý do là tỷ lệ hủy
 thay đổi theo thời gian (25.2\% ở các booking trước 2017, 32.0\% ở năm 2017), nên ngưỡng học từ dữ liệu cũ bỏ sót nhiều booking hủy hơn.
 Tuy vậy, chọn lại ngưỡng trên dữ liệu trước 2017 (0.323) chỉ nâng recall lên 0.599, và PR-AUC không phụ thuộc ngưỡng cũng giảm,
 nên phần lớn chênh lệch đến từ việc quy luật hủy phòng năm 2017 khác các năm trước. Ngược lại, các phòng cùng đoàn ảnh hưởng nhỏ:
 2361 dòng test (18.5\%) có phòng cùng đoàn ở train hoặc validation, PR-AUC trên nhóm này là 0.798 so với 0.770 ở phần còn lại,
-còn F1 gần như bằng nhau (0.707 và 0.706). Kết quả 0.775 vì vậy nên được hiểu là mức trên; khi dự đoán các booking sắp tới,
-con số gần thực tế hơn là PR-AUC khoảng 0.68--0.69 và F1 khoảng 0.62.
+còn F1 gần như bằng nhau (0.707 và 0.706). Vì vậy, nên xem 0.775 là mức lạc quan nhất. Khi dự đoán các booking sắp tới,
+con số sát thực tế hơn là PR-AUC khoảng 0.68--0.69 và F1 khoảng 0.62.
 
 \section{Hình trả lời câu hỏi}
-\textbf{Câu hỏi:} Xử lý mất cân bằng lớp có giúp phát hiện được nhiều booking bị hủy hơn không?
+Một câu hỏi cần kiểm chứng là liệu xử lý mất cân bằng lớp có giúp phát hiện được nhiều booking bị hủy hơn không?
 
 \begin{figure}[H]
 \centering
 \figureplaceholder{tabular/tabular_imbalance.png}{Precision, recall, F1 và PR-AUC của bốn cách xử lý mất cân bằng.}
-\caption{Xử lý mất cân bằng làm recall của lớp hủy tăng từ 0.637 lên 0.856 với class weight và lên 0.770 khi điều chỉnh ngưỡng; điều chỉnh ngưỡng cho F1 cao nhất (0.715) mà không làm giảm PR-AUC.}
+\caption{Xử lý mất cân bằng làm recall của lớp hủy tăng từ 0.637 lên 0.856 với class weight và lên 0.770 khi điều chỉnh ngưỡng. Điều chỉnh ngưỡng cho F1 cao nhất (0.715) mà không làm giảm PR-AUC.}
 \label{fig:tab-creative}
 \end{figure}
 
@@ -397,36 +397,40 @@ Hình~\ref{fig:tab-robust} ở mục~\ref{sec:tab-robust} trả lời thêm mộ
 
 \section{Kết luận}
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Dòng trùng ảnh hưởng lớn đến mọi con số.} 34\,050 dòng trùng, phần lớn là booking đoàn Non Refund bị hủy,
-          làm tỷ lệ hủy tăng từ 27.7\% lên 37.0\%. Nếu không bỏ trùng, nhóm đặt trước 181--365 ngày ở City Hotel hủy 62.7\% thay vì 45.7\%.
-    \item \textbf{Đặt càng sớm càng dễ hủy}: ở City Hotel, từ 10.5\% (đặt trước tối đa 7 ngày) lên 45.7\% (181--365 ngày).
-    \item \textbf{Khách có kế hoạch rõ ràng ít hủy hơn}: một yêu cầu đặc biệt làm tỷ lệ hủy của khách mới giảm từ 34.7\% xuống 23.2\%,
-          và khách quen hủy 7.7\% so với 28.5\%.
-    \item \textbf{Các cột có sau khi đặt phòng cho kết quả giả}: \texttt{reservation\_status} cho PR-AUC bằng 1.000,
-          còn hai cột có lúc check-in âm thầm nâng PR-AUC từ 0.779 lên 0.793.
-    \item \textbf{Điều chỉnh ngưỡng là cách xử lý mất cân bằng hiệu quả nhất}: recall lớp hủy tăng từ 0.637 lên 0.770,
+    \item Dòng trùng ảnh hưởng lớn đến mọi con số. Dữ liệu có 34\,050 dòng trùng, phần lớn là booking đoàn Non Refund bị hủy,
+          khiến tỷ lệ hủy tăng từ 27.7\% lên 37.0\%. Nếu không bỏ trùng thì nhóm đặt trước 181--365 ngày ở City Hotel có tỷ lệ hủy
+          62.7\% thay vì 45.7\%.
+    \item Booking đặt càng sớm thì càng dễ hủy. Ở City Hotel, tỷ lệ hủy tăng từ 10.5\% với booking đặt trước tối đa 7 ngày
+          lên 45.7\% với booking đặt trước 181--365 ngày.
+    \item Khách có kế hoạch rõ ràng thì ít hủy hơn. Chỉ một yêu cầu đặc biệt đã làm tỷ lệ hủy của khách mới giảm từ 34.7\% xuống 23.2\%,
+          và khách quen chỉ hủy 7.7\% so với 28.5\% ở khách mới.
+    \item Các cột chỉ có sau lúc đặt phòng làm kết quả tăng ảo. Thêm \texttt{reservation\_status} cho PR-AUC bằng 1.000,
+          còn hai cột có lúc check-in nâng PR-AUC từ 0.779 lên 0.793 mà rất khó nhận ra.
+    \item Trong các cách xử lý mất cân bằng, điều chỉnh ngưỡng cho kết quả tốt nhất. Recall lớp hủy tăng từ 0.637 lên 0.770,
           F1 cao nhất (0.715) và PR-AUC không giảm như khi dùng SMOTE.
-    \item \textbf{Mô hình cuối} (HistGradientBoosting tinh chỉnh, ngưỡng 0.364) đạt PR-AUC 0.775, F1 0.707 và recall 0.775 trên tập test,
-          phát hiện 77.5\% số booking bị hủy.
-    \item \textbf{Con số trên là mức lạc quan}: bỏ \texttt{country} và chỗ đỗ xe (có thể chỉ được ghi lúc check-in) thì PR-AUC còn 0.687,
-          còn khi học trên dữ liệu trước 2017 để dự đoán năm 2017 thì chỉ đạt 0.684 so với 0.779 khi chia ngẫu nhiên.
+    \item Mô hình cuối là HistGradientBoosting đã tinh chỉnh với ngưỡng 0.364. Trên tập test, mô hình đạt PR-AUC 0.775, F1 0.707
+          và recall 0.775, tức phát hiện được 77.5\% số booking bị hủy.
+    \item Dù vậy, con số trên vẫn khá lạc quan. Nếu bỏ \texttt{country} và chỗ đỗ xe (có thể chỉ được ghi lúc check-in) thì PR-AUC còn 0.687,
+          còn khi học trên dữ liệu trước 2017 để dự đoán năm 2017 thì chỉ đạt 0.684, so với 0.779 khi chia ngẫu nhiên.
 \end{enumerate}
 
 \section{Hạn chế và hướng phát triển}
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Dữ liệu:} chỉ gồm hai khách sạn ở Bồ Đào Nha với ngày đến từ 2015 đến 2017, nên kết quả chưa chắc áp dụng được
-          cho khách sạn ở nơi khác hoặc giai đoạn sau COVID. Dataset không có mã booking nên không phân biệt được dòng nhập trùng
-          với các phòng của cùng một đoàn; quyết định bỏ trùng làm tỷ lệ hủy giảm từ 37.0\% xuống 27.7\%. Các phòng cùng đoàn còn sót lại
-          chỉ làm PR-AUC cao lên một chút (0.798 so với 0.770).
-    \item \textbf{Cột \texttt{country} và chỗ đỗ xe:} có thể chỉ được ghi đầy đủ lúc check-in (booking thiếu \texttt{country} chỉ hủy 6.3\%,
-          khách PRT hủy 35.8\%, không booking nào có chỗ đỗ xe bị hủy). Dữ liệu không cho biết thời điểm ghi từng cột nên không khẳng định được;
-          nếu có rò rỉ, PR-AUC khi dùng thật gần 0.687 hơn là 0.775.
-    \item \textbf{Đánh giá:} dữ liệu được chia ngẫu nhiên, trong khi tỷ lệ hủy thay đổi theo thời gian (25.2\% trước 2017, 32.0\% năm 2017).
+    \item Dữ liệu chỉ gồm hai khách sạn ở Bồ Đào Nha với ngày đến từ 2015 đến 2017, nên kết quả chưa chắc áp dụng được
+          cho khách sạn ở nơi khác hoặc giai đoạn sau COVID.
+    \item Dataset không có mã booking nên không phân biệt được dòng nhập trùng với các phòng của cùng một đoàn. Việc bỏ trùng
+          làm tỷ lệ hủy giảm từ 37.0\% xuống 27.7\%, còn các phòng cùng đoàn sót lại chỉ làm PR-AUC cao lên một chút (0.798 so với 0.770).
+    \item \texttt{country} và số chỗ đỗ xe có thể chỉ được ghi đầy đủ lúc check-in, vì booking thiếu \texttt{country} chỉ hủy 6.3\%,
+          khách PRT hủy 35.8\% và không booking nào có chỗ đỗ xe bị hủy. Dữ liệu không cho biết thời điểm ghi từng cột nên chưa khẳng định được.
+          Nếu đúng là có rò rỉ thì PR-AUC khi dùng thật sẽ gần 0.687 hơn là 0.775.
+    \item Dữ liệu được chia ngẫu nhiên, trong khi tỷ lệ hủy thay đổi theo thời gian (25.2\% trước 2017, 32.0\% năm 2017).
           Khi dự đoán booking tương lai, PR-AUC chỉ còn 0.684 so với 0.779 khi chia ngẫu nhiên cùng kích thước.
-    \item \textbf{Hướng phát triển:} hỏi khách sạn hoặc tác giả dataset về thời điểm ghi \texttt{country} và số chỗ đỗ xe; chia theo thời gian
-          ngay từ bước chọn mô hình và huấn luyện lại định kỳ khi tỷ lệ hủy thay đổi; chọn ngưỡng dựa trên chi phí thực tế của phòng trống
-          và cuộc gọi xác nhận; dùng SMOTENC thay cho SMOTE thông thường.
 \end{itemize}
+
+Về hướng phát triển, việc đầu tiên là hỏi khách sạn hoặc tác giả dataset về thời điểm ghi \texttt{country} và số chỗ đỗ xe,
+để biết có nên giữ hai cột này hay không. Nên chia dữ liệu theo thời gian ngay từ bước chọn mô hình và huấn luyện lại mô hình
+định kỳ khi tỷ lệ hủy thay đổi. Ngưỡng phân loại cũng có thể được chọn theo chi phí thực tế của phòng trống và cuộc gọi xác nhận.
+Ngoài ra có thể thử SMOTENC, phiên bản SMOTE xử lý được cột phân loại, thay cho SMOTE thông thường.
 
 \section{Tài liệu tham khảo}
 \begin{itemize}[leftmargin=1.5cm]

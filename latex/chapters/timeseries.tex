@@ -1,557 +1,834 @@
 \chapter{Phân tích và dự báo chuỗi thời gian}
 \label{chap:timeseries}
 % Time series chapter, owner: Trương Thanh Minh
-% Numbers come from notebooks/timeseries.ipynb; figures are exported from the saved outputs of the same run
+% Every number comes from notebooks/timeseries.ipynb; figures are exported from the saved outputs of the same run
 \sloppy % long column names in \texttt cannot be hyphenated; \fussy at the end of the chapter restores the default
 
-\section{Bài toán và mục tiêu}
-Sở Giao thông Minnesota (MnDOT) đếm mọi xe đi qua trạm đếm tự động ATR~301 trên các làn hướng tây của cao tốc Interstate~94,
-khoảng giữa Minneapolis và St Paul (Mỹ).
-Chương này dự báo \texttt{traffic\_volume}, tức số xe trong \textbf{giờ kế tiếp} (\texttt{HORIZON} = 1),
-từ lưu lượng trong quá khứ, lịch (giờ, thứ, ngày lễ) và thời tiết quan sát được một giờ trước đó.
-Một dự báo trước một giờ đáng tin cậy hỗ trợ điều tiết đèn vào cao tốc (ramp metering), ứng phó sự cố
-và cung cấp thông tin thời gian di chuyển cho tài xế.
+% Closing line of each analysis: the insight for modelling (decisions are taken in the later sections)
+% Insight box: rounded, light green, closes each EDA analysis
+\definecolor{tsinsightframe}{HTML}{1B8A5A}
+\definecolor{tsinsightback}{HTML}{EAF6EF}
+\newtcolorbox{tsinsight}{enhanced, breakable, arc=3mm, boxrule=0.8pt, colframe=tsinsightframe, colback=tsinsightback,
+    left=3mm, right=3mm, top=1.5mm, bottom=1.5mm, before skip=0.8em, after skip=0.8em,
+    fontupper=\normalsize, before upper={\textbf{\textcolor{tsinsightframe}{Insight.}}~}}
 
-Đây là bài toán hồi quy trên chuỗi thời gian theo giờ. Các mô hình được so sánh trên một giai đoạn validation
-theo thời gian bằng \textbf{MAE} (xe/giờ, metric quyết định), RMSE, MAPE, $R^2$ và \textbf{skill} so với dự báo naive,
+\section{Bài toán}
+\label{sec:ts-problem}
+
+Sở Giao thông Minnesota (MnDOT) đặt trạm đếm xe ATR~301 trên các làn hướng tây của cao tốc Interstate~94, đoạn giữa Minneapolis và
+St Paul ở Mỹ. Trạm này ghi lại số xe đi qua trong từng giờ. Từ chuỗi số liệu đó, nhà vận hành cần biết trước số xe của giờ kế tiếp để điều
+tiết đèn vào cao tốc, xử lý sự cố và báo thời gian di chuyển cho tài xế. Vì vậy, chương này xây dựng và đánh giá các mô hình dự báo số xe
+của giờ kế tiếp.
+
+Cụ thể, gọi $y_t$ là số xe đi qua trạm trong giờ $t$. Mục tiêu là ước lượng $y_t$ khi đang ở cuối giờ $t-1$. Trước hết, vì $y_t$ là một số
+đếm và mỗi giờ trong quá khứ đều có số xe thật để học, đây là bài toán hồi quy có giám sát. Tuy nhiên, các mẫu ở đây không độc lập như dữ
+liệu bảng thông thường. Các giờ nối tiếp nhau theo thời gian, và lưu lượng giờ này thường phụ thuộc vào các giờ ngay trước. Do đó, bài toán
+thuộc dạng dự báo chuỗi thời gian một bước, tức mỗi lần chỉ dự báo trước một giờ. Ngoài lịch sử lưu lượng, mô hình còn dùng thêm lịch và
+thời tiết. Hai nhóm này là biến ngoại sinh, tức các yếu tố tác động lên lưu lượng nhưng không chịu tác động ngược lại từ lưu lượng. Tóm
+lại, đây là bài toán hồi quy có giám sát dạng dự báo chuỗi thời gian một bước có biến ngoại sinh:
 \[
-\text{skill} = 1 - \frac{\text{MAE}_\text{model}}{\text{MAE}_\text{naive}},
+\hat y_t = f(x_t),
 \]
-trong đó skill dương nghĩa là mô hình tốt hơn dự báo naive. Mô hình được chọn chỉ được chấm điểm một lần trên tập test.
-MAE được ưu tiên hơn MAPE vì ban đêm chỉ có vài trăm xe, nên một sai số tuyệt đối nhỏ lúc đêm khuya
-đã thành sai số tương đối rất lớn.
+trong đó $\hat y_t$ là số xe dự báo, $x_t$ là vectơ đầu vào của giờ $t$, và hàm $f$ được học từ các cặp $(x_t, y_t)$ trong quá khứ.
 
-\section{Tập dữ liệu}
-\begin{itemize}[leftmargin=1.5cm]
-    \item Tên: Metro Interstate Traffic Volume (Kaggle, bản gốc từ UCI Machine Learning Repository).
-    \item URL: \url{https://www.kaggle.com/datasets/pooriamst/metro-interstate-traffic-volume};
-          notebook tải đúng file gzip này từ kho UCI nên không cần API key.
-    \item Nguồn: trạm ATR 301 của MnDOT; thời tiết theo giờ từ OpenWeatherMap; ngày lễ của Mỹ và bang Minnesota.
-    \item Giai đoạn và tần suất: 02/10/2012 -- 30/09/2018, theo giờ, giờ địa phương (US Central).
-    \item Kích thước: 48\,204 dòng, 9 cột. Theo lịch, giai đoạn này phải có 52\,551 giờ.
-    \item Biến mục tiêu: \texttt{traffic\_volume} (0 đến 7280 xe/giờ, trung bình $\approx$ 3260).
-          Các biến khác: \texttt{holiday}, \texttt{temp} (Kelvin), \texttt{rain\_1h}, \texttt{snow\_1h} (mm),
-          \texttt{clouds\_all} (\%), \texttt{weather\_main} (11 nhóm) và \texttt{weather\_description} (38 giá trị).
-    \item Giấy phép: CC BY 4.0 (J. Hogue, UCI Machine Learning Repository, 2019).
-\end{itemize}
-Số thập phân dùng dấu chấm; hàng nghìn tách bằng khoảng trắng.
+Để dự báo này dùng được trong thực tế, đầu vào $x_t$ chỉ được chứa thông tin đã có ở cuối giờ $t-1$. Ràng buộc này được giữ ở mọi bước
+trong chương. Cụ thể, $x_t$ gồm ba nhóm: lưu lượng của các giờ trước, lịch của giờ $t$ và thời tiết đã đo đến giờ $t-1$. Trong đó, lịch
+gồm giờ trong ngày, thứ và ngày lễ. Lịch của giờ $t$ vẫn được dùng vì nó đã biết trước. Ngược lại, thời tiết của giờ $t$ không được dùng vì
+lúc đó chưa đo được.
 
-\section{Chất lượng dữ liệu và làm sạch}
-Một chuỗi thời gian đều cần đúng một dòng cho mỗi bước thời gian và không thiếu bước nào, vì lag và cửa sổ trượt
-đếm theo dòng chứ không theo thời gian. Bảng~\ref{tab:ts-quality} liệt kê các vấn đề phát hiện và cách xử lý.
+Mục~\ref{sec:ts-data} làm sạch và chia dữ liệu. Mục~\ref{sec:ts-eda} làm EDA trên tập train, rồi
+Mục~\ref{sec:ts-features} và~\ref{sec:ts-models} dựa vào kết quả đó để chọn feature, metric và mô hình. Mục~\ref{sec:ts-results} đánh
+giá các mô hình, còn Mục~\ref{sec:ts-conclusion} và~\ref{sec:ts-limits} nêu kết luận và hạn chế.
+
+\section{Dữ liệu và tiền xử lý}
+\label{sec:ts-data}
+\label{sec:ts-prep}
+
+\subsection{Nguồn và cấu trúc}
+\label{sec:ts-source}
+Dữ liệu là bộ Metro Interstate Traffic Volume (Hogue, UCI Machine Learning Repository, 2019, giấy phép CC~BY~4.0), bản Kaggle tại
+\url{https://www.kaggle.com/datasets/pooriamst/metro-interstate-traffic-volume}, gồm lưu lượng của trạm ATR~301, thời tiết từ
+OpenWeatherMap và lịch ngày lễ. Tệp có 48\,204 dòng và 9 cột (Bảng~\ref{tab:ts-columns}), trải từ 10/2012 đến 09/2018. Giai đoạn này có
+52\,551 giờ, nên tệp chưa phải một chuỗi mỗi giờ đúng một dòng.
 
 \begin{table}[H]
 \centering
-\caption{Các vấn đề chất lượng dữ liệu và cách xử lý}
-\label{tab:ts-quality}
-\begin{tabular}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\caption{Các cột, kiểu dữ liệu và vai trò}
+\label{tab:ts-columns}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.8cm}}
 \toprule
-Vấn đề & Quy mô & Cách xử lý\\
+Cột & Ý nghĩa (đơn vị) & Kiểu & Vai trò\\
 \midrule
-Trùng mốc giờ (nhiều hiện tượng thời tiết trong một giờ) & 7629 / 48\,204 dòng (15.8\%) & Gộp về một dòng mỗi giờ, giữ số hiện tượng trong \texttt{n\_weather}\\
-Thiếu giờ (2012--2018) & 11\,976 giờ (22.8\%) trong 2588 đoạn, dài nhất 7386 giờ ($\approx$ 10 tháng) & Chỉ giữ 01/2016 -- 09/2018\\
-Thiếu giờ trong giai đoạn đã chọn & 1012 / 24\,096 giờ (4.2\%), đoạn dài nhất 9 giờ & Reindex theo giờ, forward fill (chỉ dùng quá khứ), cờ \texttt{is\_filled}; giờ được điền chỉ làm đầu vào, không làm mục tiêu\\
-Lỗi cảm biến & 10 giờ \texttt{temp} = 0 K, 1 giờ \texttt{rain\_1h} = 9831 mm & Đổi thành NaN rồi điền như giờ thiếu\\
-Nhãn ngày lễ chỉ ở dòng 00:00 & 61 dòng & Lan nhãn cho cả 24 giờ trong ngày\\
-Ngoại lai của \texttt{traffic\_volume} & 1016 giờ (4.2\%) theo rolling median/MAD & Giữ nguyên giá trị (sự kiện thật), cờ \texttt{is\_outlier} để phân tích lỗi\\
+\texttt{traffic\_volume} & số xe trong giờ (xe/giờ) & số đếm, không âm & \textbf{nhãn}\\
+\texttt{date\_time} & thời điểm bắt đầu giờ & thời gian & trục thời gian, lịch\\
+\texttt{holiday} & tên ngày lễ hoặc \texttt{None} & phân loại & đầu vào (lịch)\\
+\texttt{temp} & nhiệt độ (K) & số liên tục & đầu vào (thời tiết)\\
+\texttt{rain\_1h}, \texttt{snow\_1h} & lượng mưa, tuyết (mm) & số & đầu vào (thời tiết)\\
+\texttt{clouds\_all} & độ che phủ mây (\%) & số nguyên 0--100 & đầu vào (thời tiết)\\
+\texttt{weather\_main}, \texttt{weather\_description} & nhóm và mô tả thời tiết & phân loại & đầu vào (thời tiết)\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Dòng trùng.} Mọi mốc thời gian đều đọc được và đúng thứ tự, nhưng 15.8\% số dòng lặp lại một giờ đã có.
-Trong một giờ bị trùng, lưu lượng không bao giờ khác nhau; chỉ \texttt{weather\_main} và \texttt{weather\_description}
-thay đổi (ở 98\% số nhóm). Khi trong cùng một giờ có nhiều hiện tượng thời tiết (ví dụ mưa nhỏ, sương mù và giông),
-nguồn dữ liệu ghi mỗi hiện tượng thành một dòng và chép lại nguyên lưu lượng. Vì vậy gộp các dòng là chính xác với
-biến mục tiêu; ta giữ hiện tượng đầu tiên và lưu số hiện tượng vào \texttt{n\_weather}.
+\subsection{Các vấn đề chất lượng và cách xử lý}
+\label{sec:ts-quality}
+\label{sec:ts-clean}
+Tệp có bốn vấn đề. Dưới đây, mỗi vấn đề được nêu cùng cách xử lý, và Bảng~\ref{tab:ts-quality} tóm tắt các bước theo thứ tự thực hiện.
 
-\textbf{Giai đoạn nghiên cứu.} Phần lớn các đoạn thiếu chỉ dài một giờ (85\% số đoạn), nhưng 64\% số giờ bị thiếu đến từ
-các đoạn dài hơn một tuần, nhất là 7386 giờ liên tiếp từ tháng 8/2014 đến tháng 6/2015 (Hình~\ref{fig:ts-missing}).
-Không phép nội suy nào dựng lại được mười tháng, và lag theo tuần $y_{t-168}$ sẽ sai quanh những lỗ hổng như vậy.
-Do đó phân tích chỉ giữ giai đoạn \textbf{01/01/2016 -- 30/09/2018}: 2 năm 9 tháng, đủ để mỗi mùa xuất hiện ít nhất hai lần.
-Trong giai đoạn này 95.8\% số giờ có dữ liệu (so với 61.5\% trước đó) và đoạn thiếu dài nhất chỉ 9 giờ.
+\textbf{Dòng trùng giờ.} Có 7\,629 dòng (15.8\%) trùng mốc giờ. Trong các dòng trùng, số xe luôn giống nhau, chỉ hai cột thời tiết khác
+nhau (Bảng~\ref{tab:ts-dup}), vì nguồn ghi mỗi hiện tượng thời tiết trong giờ thành một dòng riêng. Chúng tôi gộp về một dòng mỗi giờ và
+lưu số hiện tượng vào \texttt{n\_weather}.
 
-\textbf{Điền giá trị thiếu.} Các đoạn thiếu dài tối đa 12 giờ (tức mọi đoạn thiếu trong giai đoạn đã chọn) được điền bằng
-\textbf{forward fill} cho mọi cột, tức lấy giá trị quan sát gần nhất trong quá khứ. Nội suy tuyến tính vẽ được đường đẹp hơn qua
-một giờ cao điểm, nhưng nó dùng cả quan sát \emph{kế tiếp}: nếu $y_{t-1}$ bị thiếu, giá trị nội suy là trung bình của $y_{t-2}$
-và $y_t$, nên $y_{t-1}$ dùng làm lag của dòng $t$ sẽ chứa một phần chính mục tiêu $y_t$. Forward fill chỉ dùng quá khứ, nên giá trị
-được điền đúng là thứ người dự báo biết tại thời điểm đó.
-Mỗi giờ được điền mang cờ \texttt{is\_filled} và \textbf{chỉ được dùng làm đầu vào} (lag, cửa sổ trượt, baseline):
-các dòng có mục tiêu là giờ được điền bị loại khỏi huấn luyện và chấm điểm, nên mô hình chỉ học và chỉ được đánh giá trên lưu lượng
-quan sát thật. Các giá trị vô lý về mặt vật lý (0 K, 9831 mm mưa trong một giờ, khoảng 30 lần kỷ lục thế giới) là lỗi đo:
-chúng được đổi thành NaN và điền theo cùng cách. Cuối cùng, tên ngày lễ chỉ được ghi ở dòng 00:00 của mỗi ngày lễ,
-nên được lan ra cả ngày; bước này chỉ dùng lịch nên không làm rò rỉ thông tin tương lai.
+\begin{table}[H]
+\centering
+\caption{Tỷ lệ giờ trùng mà một cột có giá trị khác nhau giữa các dòng của cùng giờ}
+\label{tab:ts-dup}
+\small
+\begin{tabular}{lr}
+\toprule
+Cột & \% giờ trùng có giá trị khác nhau\\
+\midrule
+\texttt{traffic\_volume}, \texttt{holiday}, \texttt{snow\_1h} & 0.0\\
+\texttt{rain\_1h}, \texttt{clouds\_all}, \texttt{temp} & 0.2 -- 1.4\\
+\texttt{weather\_main} & 98.2\\
+\texttt{weather\_description} & 98.9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Giờ bị thiếu.} Sau khi gộp, 22.8\% số giờ không có dữ liệu. Hình~\ref{fig:ts-coverage} cho thấy các khoảng trống dài đều nằm trước
+2016, dài nhất gần mười tháng (08/2014 -- 06/2015), nên không thể điền. Chúng tôi chỉ giữ giai đoạn 01/2016 -- 09/2018, nơi khoảng trống
+dài nhất chỉ còn 9 giờ (Bảng~\ref{tab:ts-window}).
 
 \begin{figure}[H]
 \centering
 \figureplaceholder{timeseries/ts_coverage_heatmap.png}{Tỷ lệ giờ có dữ liệu theo tháng.}
-\caption{Tỷ lệ giờ có dữ liệu theo tháng: 2014--2015 gần như trống, còn 2016--2018 gần như đầy đủ (95.8\% số giờ có dữ liệu, đoạn thiếu dài nhất 9 giờ).}
-\label{fig:ts-missing}
+\caption{Tỷ lệ giờ có dữ liệu theo từng tháng, từ 10/2012 đến 09/2018.}
+\label{fig:ts-coverage}
 \end{figure}
-
-\section{Phân tích khám phá dữ liệu (EDA)}
-\textbf{Phạm vi: chỉ giai đoạn train} (01/2016 -- 11/2017, 16\,800 giờ). Phần kiểm tra chất lượng ở trên nhìn toàn bộ tệp vì nó
-đánh giá dữ liệu và chọn giai đoạn nghiên cứu. Phần EDA thì khác: nó sinh ra các lựa chọn cho mô hình (chu kỳ, \texttt{LAGS},
-bậc ARIMA, danh sách ngày lễ lớn, biến thời tiết). Nếu EDA nhìn cả validation và test, tập test sẽ không còn độc lập; chẳng hạn
-Quốc khánh 2018 (thuộc test) sẽ vừa giúp chọn đặc trưng ngày lễ, vừa được dùng để chứng minh đặc trưng đó có ích.
-Validation và test chỉ được dùng từ Mục~\ref{sec:ts-models}. Tổng theo ngày, phân rã mùa vụ và ACF cần chuỗi không có lỗ hổng
-nên dùng một bản sao nội suy tạm thời; bản này chỉ để mô tả, không bao giờ làm đầu vào của mô hình.
-
-\subsection{Toàn cảnh và phân phối của biến mục tiêu}
-Hình~\ref{fig:ts-fingerprint} vẽ toàn bộ các giờ của giai đoạn cùng lúc: mỗi cột là một ngày, mỗi hàng là một giờ trong ngày.
-Các dải ngang đậm quanh 6--8h và 15--17h là giờ cao điểm sáng và chiều, bị cắt đều đặn bởi các sọc dọc nhạt (thứ Bảy và Chủ nhật).
-Những đường trắng đơn lẻ giữa tuần là ngày lễ, bão tuyết hoặc đóng đường.
-Không vùng nào đậm dần hay nhạt dần theo thời gian, nên chuỗi \textbf{không có xu hướng dài hạn}; trung bình ngày giữ quanh
-3300 xe/giờ suốt hai năm, chỉ giảm ngắn quanh dịp năm mới.
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_fingerprint.png}{Heatmap giờ trong ngày × ngày của toàn giai đoạn.}
-\caption{Mọi giờ của 2016--2018: cao điểm ngày thường, sọc nhạt cuối tuần, ngày lễ và đóng đường hiện thành đường trắng; không có xu hướng dài hạn.}
-\label{fig:ts-fingerprint}
-\end{figure}
-
-Phân phối của \texttt{traffic\_volume} có \textbf{hai đỉnh}: 21.9\% số giờ có dưới 1000 xe (ban đêm)
-và 44.9\% có từ 4000 xe trở lên (ban ngày). Độ lệch chuẩn ($\approx$ 1970) bằng khoảng 60\% trung bình ($\approx$ 3300).
-Tuy nhiên, trong cùng một giờ của ngày, độ phân tán lại hẹp (Hình~\ref{fig:ts-target-hour}): phần lớn biến động được giải thích
-bởi đồng hồ chứ không phải nhiễu. Vì vậy mô hình bắt buộc phải biết giờ, qua đặc trưng lịch hoặc các lag
-$y_{t-24}$ và $y_{t-168}$.
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_target_by_hour.png}{Phân phối biến mục tiêu theo giờ trong ngày.}
-\caption{Phân phối theo giờ trong ngày (dải đậm = 50\% ở giữa, dải nhạt = 5--95\%, đường = trung vị): trong cùng một giờ độ phân tán hẹp, nên giờ giải thích phần lớn biến động.}
-\label{fig:ts-target-hour}
-\end{figure}
-
-\subsection{Mùa vụ theo giờ, theo tuần và theo tháng}
-Giờ đông nhất (16h, $\approx$ 5730 xe) gấp khoảng \textbf{15 lần} giờ vắng nhất (3h, $\approx$ 390),
-thứ Năm đông gấp 1.5 lần Chủ nhật, trong khi tháng đông nhất (tháng 3) chỉ hơn tháng vắng nhất (tháng 7) khoảng \textbf{13\%}.
-Hai đỉnh 6--7h và 15--17h chỉ có từ thứ Hai đến thứ Sáu (đi làm); cuối tuần chỉ có một đỉnh rộng quanh trưa
-(Hình~\ref{fig:ts-heatmap}). Hình dạng của một ngày thường gần như giống nhau ở mọi mùa; khác biệt rõ nhất là đỉnh sáng
-mùa đông thấp hơn khoảng 4\%. Như vậy chu kỳ ngày và tuần chi phối chuỗi và phải được mã hóa,
-còn chu kỳ năm chỉ là hiệu chỉnh nhỏ (tháng dạng sin/cos).
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_heatmap_hour_dow.png}{Heatmap lưu lượng trung bình theo thứ × giờ.}
-\caption{Lưu lượng trung bình (nghìn xe/giờ) theo thứ × giờ: đỉnh 7h và 16h chỉ có từ thứ Hai đến thứ Sáu.}
-\label{fig:ts-heatmap}
-\end{figure}
-
-\subsection{Phân rã mùa vụ (MSTL)}
-Chuỗi có thể xem là tổng của các lớp
-\[
-y_t = T_t + S^{(24)}_t + S^{(168)}_t + R_t,
-\]
-gồm xu hướng biến đổi chậm $T_t$, mùa vụ ngày $S^{(24)}_t$, mùa vụ tuần $S^{(168)}_t$ và phần dư $R_t$.
-MSTL (Multiple Seasonal-Trend decomposition using LOESS) lần lượt tách hai chu kỳ lồng nhau, điều mà STL thông thường không làm được.
-Hai đại lượng đo tầm quan trọng của mỗi lớp: tỷ lệ phương sai của nó so với phương sai của $y$, và độ mạnh mùa vụ
-$F_S = \max\left(0,\ 1 - \operatorname{Var}(R)/\operatorname{Var}(S + R)\right)$ (Wang, Smith và Hyndman, 2006).
 
 \begin{table}[H]
 \centering
-\caption{Phân rã MSTL trên giai đoạn train (chu kỳ 24 và 168 giờ)}
-\label{tab:ts-mstl}
-\begin{tabular}{lrr}
+\caption{Độ đầy đủ của dữ liệu trước và trong giai đoạn nghiên cứu}
+\label{tab:ts-window}
+\small
+\begin{tabular}{lrrr}
 \toprule
-Thành phần & Tỷ lệ phương sai (\%) & Độ mạnh mùa vụ (0--1)\\
+Giai đoạn & \% giờ có dữ liệu & Số giờ thiếu & Khoảng trống dài nhất (giờ)\\
 \midrule
-Xu hướng & 1.2 & --\\
-Mùa vụ ngày (24 giờ) & 79.2 & 0.955\\
-Mùa vụ tuần (168 giờ) & 15.3 & 0.804\\
-Phần dư & 3.7 & --\\
+10/2012 -- 12/2015 & 61.5 & 10\,964 & 7\,386\\
+01/2016 -- 09/2018 (giữ lại) & 95.8 & 1\,012 & 9\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_mstl.png}{Phân rã MSTL trong ba tuần.}
-\caption{MSTL trong ba tuần tháng 3/2017: xu hướng gần như không đổi, mùa vụ ngày lặp lại mỗi ngày, mùa vụ tuần giảm vào cuối tuần, còn phần dư nhỏ với vài đỉnh ở các giờ bất thường.}
-\label{fig:ts-mstl}
-\end{figure}
+Trong giai đoạn 01/2016 -- 09/2018, vẫn còn 1\,012 giờ bị thiếu (4.2\%), nằm trong các khoảng trống dài tối đa 9 giờ. Các giờ này được điền
+bằng \textbf{forward fill}, tức lấy giá trị quan sát gần nhất trước đó. Cách điền này chỉ dùng quá khứ, nên đúng với ràng buộc ở
+Mục~\ref{sec:ts-problem} rằng đầu vào của giờ $t$ chỉ chứa thông tin có tại cuối giờ $t-1$. Ngoài ra, các giờ được điền gắn cờ
+\texttt{is\_filled}, nên chúng chỉ được dùng làm đầu vào và không bao giờ được dùng làm nhãn.
 
-Nói đơn giản, \textbf{chỉ cần biết giờ và thứ là đã giải thích được khoảng 95\% biến động} (Bảng~\ref{tab:ts-mstl},
-Hình~\ref{fig:ts-mstl}); chỉ phần dư (sự kiện, thời tiết) là khó. Xu hướng gần như phẳng nên không cần sai phân để khử xu hướng.
-Thứ mô hình phải nắm được là hai chu kỳ lồng nhau; riêng chu kỳ ngày đã dao động khoảng 5300 xe.
-
-\subsection{Tự tương quan và tính dừng}
-Hàm tự tương quan $\text{ACF}(k) = \operatorname{corr}(y_t, y_{t-k})$ có dạng sóng chu kỳ 24 giờ (Hình~\ref{fig:ts-acf}):
-âm ở lag 12 ($-0.62$, ngày so với đêm), cao ở lag 24 (0.87) và cao nhất ở \textbf{lag 168 (0.94)}.
-``Cùng giờ tuần trước'' giống hiện tại hơn ``cùng giờ hôm qua'', vì hôm qua có thể là ngày cuối tuần.
-PACF lớn ở lag 1 (0.91) và âm mạnh ở lag 2 ($-0.66$), gợi ý phần tự hồi quy bậc 2--3, còn hai chu kỳ được xử lý riêng.
-Do đó các lag được dùng làm đặc trưng là \texttt{LAGS} = 1, 2, 3, 24, 168.
+\textbf{Giá trị vô lý.} Hàng trên của Hình~\ref{fig:ts-invalid} cho thấy 10 giờ có nhiệt độ 0~K, tức $-273$~°C, và 1 giờ có 9\,831~mm mưa,
+gấp 32 lần kỷ lục thế giới về mưa trong 60 phút (WMO). Vì vậy, chúng tôi coi nhiệt độ ngoài $[-60, 60]$~°C và mưa trên 100~mm/giờ là lỗi cảm
+biến, rồi đổi chúng thành giá trị thiếu và điền bằng forward fill. Hàng dưới là dữ liệu sau khi loại lỗi, khi đó chu kỳ mùa của nhiệt độ hiện
+rõ.
 
 \begin{figure}[H]
 \centering
-\figureplaceholder{timeseries/ts_acf_pacf.png}{ACF đến 15 ngày và PACF.}
-\caption{Tự tương quan đạt đỉnh mỗi 24 giờ và cao nhất ở 168 giờ (0.94): chu kỳ ngày và chu kỳ tuần. PACF lớn ở vài lag đầu, sau đó chỉ còn các cụm nhỏ quanh lag 24.}
-\label{fig:ts-acf}
+\figureplaceholder{timeseries/ts_invalid_values.png}{Nhiệt độ và lượng mưa trước và sau khi loại lỗi cảm biến.}
+\caption{Nhiệt độ và lượng mưa trên toàn tệp. Hình bên trái là nhiệt độ theo giờ, lấy giá trị nhỏ nhất của mỗi ngày, còn hình bên phải là
+lượng mưa theo giờ, lấy giá trị lớn nhất của mỗi ngày. Hàng trên là dữ liệu thô, trong đó điểm đỏ là các giá trị lỗi và đường chấm là kỷ lục
+mưa trong 60 phút. Hàng dưới là dữ liệu sau khi loại lỗi.}
+\label{fig:ts-invalid}
 \end{figure}
 
-Hai kiểm định bổ sung cho nhau được dùng để kiểm tra tính dừng: ADF (giả thuyết không: có nghiệm đơn vị) và KPSS
-(giả thuyết không: chuỗi dừng). ADF bác bỏ nghiệm đơn vị cho chuỗi gốc, chuỗi đã khử mùa vụ và chuỗi sai phân tuần
-($p \approx 0$), nên không có xu hướng dạng bước ngẫu nhiên. KPSS vẫn bác bỏ tính dừng với chuỗi gốc và chuỗi đã
-khử mùa vụ ($p = 0.01$, giá trị nhỏ nhất kiểm định báo ra) vì mức trung bình trôi chậm theo mùa và KPSS rất nhạy khi $n \approx 16\,800$; chuỗi sai phân tuần
-$y_t - y_{t-168}$ qua được cả hai kiểm định. Hệ quả là mô hình ARIMA không cần sai phân thường ($d = 0$), nhưng các chu kỳ
-phải được xử lý tường minh. Một seasonal ARIMA với chu kỳ $m = 168$ quá nặng để ước lượng trên khoảng 15\,700 giờ huấn luyện,
-nên Mục~\ref{sec:ts-models} dùng các số hạng Fourier thay thế.
-
-\subsection{Câu hỏi 1: Thời tiết xấu làm lưu lượng giảm bao nhiêu?}
-Tương quan thô bị lịch gây nhiễu: sương mù hay xảy ra lúc rạng sáng, khi vốn đã vắng xe.
-Vì vậy mỗi giờ ban ngày (6h--20h, không phải ngày lễ, có dữ liệu thật) được so với trung vị của cùng thứ và cùng giờ:
-\[
-\text{chênh lệch}_t = \frac{y_t - \operatorname{median}(y \mid \text{thứ}, \text{giờ})}{\operatorname{median}(y \mid \text{thứ}, \text{giờ})}.
-\]
-Trên 9516 giờ ban ngày, phần lớn loại thời tiết chỉ làm lưu lượng lệch dưới 4\%, và tương quan giữa các biến thời tiết dạng số
-với độ chênh lệch đều dưới 0.09 về trị tuyệt đối. Ngoại lệ rõ rệt là \textbf{tuyết: trung bình $-6.9\%$}
-(496 giờ, khoảng tin cậy 95\% là $\pm 1.2$ điểm phần trăm), và $-10.1\%$ với mọi giờ mưa hoặc tuyết ``heavy''.
-Ảnh hưởng tăng theo cường độ (Hình~\ref{fig:ts-weather}): tuyết nhẹ $\approx -5\%$ và \textbf{tuyết (mức vừa) $\approx -21\%$};
-tuyết lớn có dưới 20 giờ ban ngày trong train nên không đủ để đo. Mưa lớn $\approx -9\%$, còn mưa nhẹ và mưa vừa gần như không ảnh hưởng.
-Nhiệt độ chỉ liên hệ yếu với tổng lưu lượng ngày ($r = 0.05$ vào ngày thường).
+\textbf{Nhãn ngày lễ.} Tên ngày lễ chỉ được ghi ở dòng 0h. Hình~\ref{fig:ts-holiday-label} cho thấy ngày 4/7/2016 chỉ có dòng 0h mang nhãn,
+trong khi cả ngày thấp hơn một thứ Hai bình thường 41\%. Từ đó, chúng tôi gán nhãn ngày lễ cho cả 24 giờ của ngày đó.
 
 \begin{figure}[H]
 \centering
-\figureplaceholder{timeseries/ts_weather_intensity.png}{Chênh lệch theo mô tả thời tiết.}
-\caption{Chênh lệch so với cùng thứ-cùng giờ theo mô tả thời tiết: tuyết mức vừa làm giảm 21\% lưu lượng ban ngày, tuyết nhẹ 5\%; mưa chỉ đáng kể khi là mưa lớn (kích thước điểm $\propto \sqrt{n}$).}
-\label{fig:ts-weather}
+\figureplaceholder{timeseries/ts_holiday_label.png}{Lưu lượng ngày 4/7/2016 theo giờ và nhãn ngày lễ.}
+\caption{Lưu lượng từng giờ ngày 4/7/2016, tô màu theo cột \texttt{holiday}. Chỉ dòng 0h (cam) mang tên ngày lễ. Đường chấm là trung vị
+của bốn thứ Hai trước và bốn thứ Hai sau.}
+\label{fig:ts-holiday-label}
 \end{figure}
 
-Như vậy thời tiết \textbf{hiếm khi quan trọng nhưng khi có thì tác động mạnh và phi tuyến}. \texttt{weather\_description},
-biến mang thông tin cường độ, được giữ làm biến phân loại, và các mô hình cây được kỳ vọng khai thác nó tốt hơn mô hình tuyến tính.
-
-\subsection{Câu hỏi 2: Ngày lễ làm lưu lượng giảm bao nhiêu, và mọi ngày lễ có như nhau?}
-Trung bình một ngày lễ có \textbf{tổng lưu lượng thấp hơn ngày thường 26\%} (64\,471 so với 86\,677 xe/ngày),
-ngang với cuối tuần ($-26\%$), và cao điểm sáng của ngày lễ chỉ bằng khoảng một nửa ngày thường.
-Con số trung bình che giấu khác biệt lớn. So sánh từng ngày lễ với một ngày bình thường (trung vị tổng lưu lượng của cùng thứ
-trong bốn tuần trước và sau, không tính ngày lễ) cho Hình~\ref{fig:ts-holiday}:
-\begin{itemize}[leftmargin=1.5cm]
-    \item sáu ngày lễ lớn (Năm mới, Lễ Tạ ơn, Quốc khánh, Giáng sinh, Memorial Day, Labor Day) giảm 33--49\%;
-    \item Martin Luther King Jr Day và Washington's Birthday giảm 9--14\%, vì nhiều nơi vẫn làm việc;
-    \item Veterans Day và Columbus Day gần như không giảm ($-4\%$ đến $0\%$);
-    \item các ngày \textbf{State Fair} của bang Minnesota, vốn không phải ngày nghỉ, thậm chí tăng 1--5\%.
-\end{itemize}
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_holiday_each.png}{Từng ngày lễ so với một ngày bình thường.}
-\caption{Từng ngày lễ so với một ngày bình thường cùng thứ: từ $-49\%$ (Lễ Tạ ơn) đến $+5\%$ (State Fair).}
-\label{fig:ts-holiday}
-\end{figure}
-
-Một cờ \texttt{is\_holiday} duy nhất sẽ trộn lẫn các tác động ngược chiều nhau, nên bộ đặc trưng có cả \texttt{is\_holiday}
-và \texttt{is\_major\_holiday} (sáu ngày lễ lớn). Cả hai đều biết trước từ lịch.
-
-\subsection{Câu hỏi 3: Thống kê nào phát hiện được đoạn đóng đường?}
-Z-score toàn cục thất bại trên dữ liệu có mùa vụ, vì giá trị ban đêm trông như ngoại lai khi đặt cạnh giá trị ban ngày.
-Trước hết hồ sơ mùa vụ (trung vị của cùng giờ trong tuần) được trừ đi để có phần dư $r_t$, rồi phần dư được chuẩn hóa trong
-cửa sổ trượt 168 giờ đặt giữa theo hai cách:
-\[
-z^{\text{std}}_t = \frac{r_t - \operatorname{mean}_{168}(r)}{\operatorname{std}_{168}(r)}, \qquad
-z^{\text{robust}}_t = \frac{r_t - \operatorname{median}_{168}(r)}{1.4826 \cdot \operatorname{MAD}_{168}(r)},
-\]
-và một giờ bị đánh dấu khi $|z_t| > 3.5$ (ngưỡng Iglewicz--Hoaglin). Một \emph{giờ đóng đường} được định nghĩa là giờ ban ngày
-(7h--19h) có dưới 300 xe trong khi giá trị thông thường của giờ đó trong tuần lớn hơn 3000.
+\textbf{Kết quả.} Sau năm bước ở Bảng~\ref{tab:ts-quality}, ta có một chuỗi \textbf{24\,096 giờ liên tục}, trong đó 4.2\% là giá trị điền.
+Outlier của nhãn được xét riêng ở Mục~\ref{sec:ts-outliers}, vì cần biết mức thường lệ của từng giờ trên chuỗi sạch.
 
 \begin{table}[H]
 \centering
-\caption{Rolling mean/std so với rolling median/MAD trên giai đoạn train}
-\label{tab:ts-outlier}
-\begin{tabular}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedleft\arraybackslash}p{3.2cm}>{\raggedleft\arraybackslash}p{3.2cm}>{\raggedleft\arraybackslash}p{3.2cm}}
+\caption{Các bước xử lý chất lượng, theo thứ tự thực hiện}
+\label{tab:ts-quality}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.3cm}}
 \toprule
-Phương pháp & Số giờ bị đánh dấu & Giờ đóng đường bắt được (/14) & Giờ bị đánh dấu vào ngày lễ\\
+& Vấn đề & Quy mô & Cách xử lý & Lý do\\
 \midrule
-Rolling mean / std & 168 (1.0\%) & 0 & 32\\
-Rolling median / MAD & 640 (3.8\%) & 14 & 114\\
+1 & Dòng trùng mốc giờ & 7\,629 dòng (15.8\%) & gộp về một dòng mỗi giờ, lưu \texttt{n\_weather} & số xe trong các dòng trùng luôn bằng nhau\\
+2 & Khoảng trống dài & 22.8\% số giờ, dài nhất 7\,386 giờ & chỉ giữ 01/2016 -- 09/2018 & không thể điền gần mười tháng\\
+3 & Giá trị vô lý & 10 giờ ở 0~K, 1 giờ ở 9\,831~mm & đổi thành giá trị thiếu & ngoài giới hạn vật lý\\
+4 & Khoảng trống ngắn & 4.2\% số giờ, dài nhất 9 giờ & forward fill, gắn cờ \texttt{is\_filled}, không dùng làm nhãn & chỉ dùng quá khứ, không rò rỉ nhãn\\
+5 & Tên ngày lễ chỉ ở dòng 0h & 61 dòng & gán nhãn cho cả 24 giờ & ngày lễ là thuộc tính của cả ngày\\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_outlier_compare.png}{Đóng đường tháng 7/2016: hai phương pháp.}
-\caption{Đóng đường tháng 7/2016: rolling median/MAD bắt được 14/14 giờ đóng đường, rolling mean/std không bắt được giờ nào (hiệu ứng che lấp).}
-\label{fig:ts-outlier}
-\end{figure}
-
-Khi đường bị đóng nhiều giờ liên tiếp, chính các giờ đó làm độ lệch chuẩn của cửa sổ phình to, nên z-score của chúng nhỏ lại
-và chúng tự che mình (\emph{masking}). Ngày 23--24/7/2016, z-score robust xuống khoảng $-8$, trong khi z-score theo mean/std
-chỉ chạm $-3$ (Hình~\ref{fig:ts-outlier}). Các ngày có nhiều giờ bị đánh dấu nhất là ngày lễ và ngày bão tuyết, tức các sự kiện có thật.
-Vì vậy giá trị mục tiêu được \textbf{giữ nguyên}: nếu làm sạch chúng trong giai đoạn test, điểm số sẽ đẹp một cách giả tạo.
-\texttt{is\_outlier} chỉ dùng để phân tích lỗi, không bao giờ dùng làm đặc trưng, vì nó được tính bằng cửa sổ đặt giữa,
-tức có nhìn vào tương lai.
-
-\section{Chuẩn bị dữ liệu}
-
-\subsection{Tạo đặc trưng}
-Mỗi dòng tại thời điểm $t$ dự báo $y_t$ chỉ bằng thông tin có sẵn tại $t - 1$ (Bảng~\ref{tab:ts-features}).
-Sau khi bỏ 168 giờ đầu chưa có lag tuần và 959 giờ có mục tiêu được điền, còn 22\,969 dòng với 21 đặc trưng số và 2 đặc trưng phân loại.
-
-\begin{table}[H]
-\centering
-\caption{Các đặc trưng và cách chống rò rỉ dữ liệu}
-\label{tab:ts-features}
-\begin{tabular}{>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{4.4cm}}
-\toprule
-Nhóm & Đặc trưng & Chống rò rỉ\\
-\midrule
-Lag & $y_{t-k}$ với $k$ = 1, 2, 3, 24, 168 (từ ACF/PACF) & chỉ dùng $k \ge$ \texttt{HORIZON}; giờ được điền lấy từ quá khứ\\
-Rolling & trung bình và độ lệch chuẩn của mục tiêu trong 24 giờ qua & tính trên $y$ đã dịch 1 giờ\\
-Lịch & giờ, thứ, tháng dạng cặp sin/cos; \texttt{is\_weekend} & biết trước\\
-Ngày lễ & \texttt{is\_holiday}, \texttt{is\_major\_holiday} & lịch ngày lễ biết trước\\
-Thời tiết & nhiệt độ, mưa, tuyết, mây, \texttt{n\_weather}, \texttt{weather\_main}, \texttt{weather\_description} & quan sát một giờ trước\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Mã hóa sin/cos đặt 23h cạnh 0h và tháng 12 cạnh tháng 1, điều một số nguyên đơn thuần không làm được.
-Khác với cách làm tắt thường gặp, thời tiết được đưa vào với độ trễ một giờ, nên mô hình dùng thời tiết quan sát được lúc dự báo
-thay vì giả định có một dự báo thời tiết hoàn hảo.
 
 \subsection{Chia train / validation / test theo thời gian}
-Dữ liệu được chia theo thời gian, không xáo trộn. Nếu chia ngẫu nhiên, $y_{t-1}$ của một dòng test chính là mục tiêu của
-một dòng train, và mô hình sẽ được chấm điểm trên những giá trị nó gần như đã thấy.
+\label{sec:ts-split}
+Chuỗi sạch được chia theo thời gian, không xáo trộn, trước khi làm EDA (Bảng~\ref{tab:ts-split}, Hình~\ref{fig:ts-split}). Nhờ
+vậy, không giờ test nào lọt vào train, và mọi lựa chọn ở Mục~\ref{sec:ts-eda} chỉ dựa trên train. Validation dùng để chọn mô hình, còn test
+chỉ chấm một lần.
 
 \begin{table}[H]
 \centering
-\caption{Chia theo thời gian (không xáo trộn)}
+\caption{Chia theo thời gian (số dòng mô hình tính sau khi tạo feature ở Mục~\ref{sec:ts-features})}
 \label{tab:ts-split}
-\small
-\begin{tabular}{llrrrr}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrr}
 \toprule
-Tập & Giai đoạn & Số dòng & TB (xe/giờ) & Giờ điền & \% có tuyết\\
+Tập & Giai đoạn & Số giờ & \% số giờ & TB (xe/giờ) & \% giờ có tuyết & Dòng mô hình\\
 \midrule
-Train & 08/01/2016 -- 30/11/2017 & 15\,696 (68.3\%) & 3301 & 936 & 5.3\\
-Validation & 01/12/2017 -- 30/04/2018 & 3607 (15.7\%) & 3248 & 17 & 17.6\\
-Test & 01/05/2018 -- 30/09/2018 & 3666 (16.0\%) & 3359 & 6 & 0.0\\
+Train & 01/2016 -- 11/2017 & 16\,800 & 69.7 & 3\,298 & 5.7 & 15\,696\\
+Validation & 12/2017 -- 04/2018 & 3\,624 & 15.0 & 3\,248 & 17.6 & 3\,607\\
+Test & 05/2018 -- 09/2018 & 3\,672 & 15.2 & 3\,359 & 0.0 & 3\,666\\
 \bottomrule
 \end{tabular}
 \end{table}
-
-Ba tập có trung bình gần nhau và cùng phân phối hai đỉnh nhưng khác nhau về mùa (Bảng~\ref{tab:ts-split},
-Hình~\ref{fig:ts-split}): validation là đông--xuân với 17.6\% số giờ có tuyết, còn test là mùa hè, không có tuyết.
-Vì vậy điểm trên tập test không nói gì về bão tuyết. Gần như toàn bộ giờ được điền nằm trong train, và chúng chỉ là đầu vào:
-mọi mục tiêu trong cả ba tập đều là giờ quan sát thật.
 
 \begin{figure}[H]
 \centering
 \figureplaceholder{timeseries/ts_split.png}{Chia dữ liệu theo thời gian.}
-\caption{Chia theo thời gian: train $\rightarrow$ validation $\rightarrow$ test, không chồng lấn.}
+\caption{Chia theo thời gian, test (05--09/2018) chỉ gồm các tháng ấm và không có giờ tuyết nào, so với 17.6\% ở validation. Lưu lượng
+trung bình mỗi ngày từ 01/2016 đến 09/2018, tô màu theo tập train, validation và test. Hai đường chấm đứng là ranh
+giới giữa các tập.}
 \label{fig:ts-split}
 \end{figure}
 
-\subsection{Mã hóa, chuẩn hóa và chống rò rỉ}
-Các đặc trưng số được chuẩn hóa bằng \texttt{StandardScaler} (cần cho Ridge; mô hình cây không bị ảnh hưởng), còn biến phân loại
-được mã hóa bằng \texttt{OneHotEncoder(handle\_unknown="ignore")}, để một loại lần đầu xuất hiện trong test thành vector 0
-thay vì gây lỗi. Cả hai bước nằm trong \texttt{Pipeline} của từng mô hình scikit-learn và chỉ được fit trên các dòng train,
-kể cả trong từng fold cross-validation. 23 đặc trưng trở thành 65 cột đầu vào.
-Trên tập train, $y_{t-168}$ ($r = 0.95$), $y_{t-1}$ (0.90) và $y_{t-24}$ (0.86) là các biến tương quan tuyến tính mạnh nhất,
-tiếp theo là \texttt{hour\_cos} ($-0.77$); mọi biến thời tiết đều có $|r| \le 0.10$. Các lag 1--3 tương quan mạnh với nhau
-($\ge 0.71$), nên mô hình tuyến tính được chọn là Ridge (có phạt L2) thay vì bình phương tối thiểu thông thường.
+Test chỉ gồm các tháng hè và không có giờ tuyết nào, nên MAE trên test chỉ đại diện cho mùa hè.
 
-\section{Mô hình và thiết lập thực nghiệm}
-\label{sec:ts-models}
-Sáu cách tiếp cận được so sánh trên tập validation (Bảng~\ref{tab:ts-models}).
+\section{EDA trên tập train}
+\label{sec:ts-eda}
+Mục này chỉ dùng tập train. Mỗi phân tích kết thúc bằng một insight cho mô hình hóa, được tổng hợp ở Bảng~\ref{tab:ts-shape}.
 
-\begin{table}[H]
-\centering
-\caption{Các mô hình được so sánh}
-\label{tab:ts-models}
-\begin{tabular}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10cm}}
-\toprule
-Mô hình & Lý do\\
-\midrule
-Naive & dự báo = giá trị gần nhất đã biết $y_{t-1}$\\
-Seasonal naive & dự báo = giá trị một chu kỳ trước, $y_{t-24}$ hoặc $y_{t-168}$; thường khó vượt trên dữ liệu có mùa vụ\\
-Ridge & tổ hợp tuyến tính của lag và lịch; phạt L2 giúp ổn định khi các lag tương quan với nhau\\
-Random Forest & phi tuyến, lấy trung bình nhiều cây sâu\\
-HistGradientBoosting & boosting trên cây, mạnh với dữ liệu dạng bảng đặc trưng\\
-SARIMAX + Fourier & mô hình thống kê tham chiếu: hồi quy Fourier theo tuần với sai số AR(3)\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{SARIMAX với số hạng Fourier (dynamic harmonic regression).} Vì seasonal ARIMA với $m = 168$ quá nặng, hình dạng tuần
-được mô tả bằng các số hạng Fourier, còn trí nhớ ngắn hạn do phần sai số ARIMA đảm nhận:
-\[
-y_t = c + \sum_{k=1}^{K}\left[a_k \sin\frac{2\pi k t}{168} + b_k \cos\frac{2\pi k t}{168}\right] + \beta^\top x_t + \eta_t,
-\qquad \eta_t \sim \text{AR}(3).
-\]
-Các họa âm $k = 7, 14, 21, \dots$ có chu kỳ 24 giờ, nên chu kỳ ngày cũng được bao gồm. $x_t$ chứa các cờ ngày lễ và tương tác
-của chúng với ba họa âm ngày đầu tiên, vì ngày lễ làm thay đổi \emph{hình dạng} của cả ngày. Bậc $(3, 0, 0)$ được chọn theo PACF
-và các kiểm định tính dừng ($d = 0$). SARIMAX được fit trên chuỗi đã forward fill: nếu còn NaN, bộ lọc Kalman không đạt được
-trạng thái dừng và mỗi lần fit chậm khoảng mười lần. Giá trị điền chỉ lấy từ quá khứ nên không rò rỉ, và vẫn bị loại khỏi phần chấm điểm.
-$K$ được chọn trên validation trong các giá trị 21, 42 và 63, và dự báo là một bước:
-tham số được fit trên train, các giờ validation chỉ được lọc qua mô hình, nên dự báo cho giờ $t$ chỉ dùng quan sát đến $t-1$,
-giống hệt các mô hình khác.
-
-\textbf{Tinh chỉnh siêu tham số.} HistGradientBoosting được tinh chỉnh bằng \texttt{GridSearchCV} trên learning rate,
-số vòng lặp và số lá, dùng \texttt{TimeSeriesSplit} trên tập train: mỗi fold luôn học trên quá khứ và đánh giá trên giai đoạn
-ngay sau đó, khác với $k$-fold thông thường. Mô hình có MAE validation tốt nhất được fit lại trên train + validation
-(dữ liệu gần nhất quan trọng nhất cho dự báo) và chấm điểm một lần trên tập test. Mọi điểm số đều tính trên giờ quan sát thật,
-và MAPE chỉ tính trên các giờ có mục tiêu khác 0.
-
-\section{Kết quả và đánh giá}
-
-\subsection{So sánh mô hình trên tập validation}
-\begin{table}[H]
-\centering
-\caption{So sánh các mô hình chuỗi thời gian trên tập validation (12/2017 -- 04/2018)}
-\label{tab:ts-val}
-\small
-\begin{tabular}{lrrrrr}
-\toprule
-Mô hình & MAE & RMSE & MAPE (\%) & $R^2$ & Skill so với naive\\
-\midrule
-\textbf{HistGradientBoosting (tuned)} & \textbf{182.5} & \textbf{294.5} & \textbf{8.04} & \textbf{0.978} & \textbf{+68.7\%}\\
-HistGradientBoosting (mặc định) & 186.4 & 296.9 & 8.48 & 0.977 & +68.0\%\\
-Random Forest & 199.3 & 339.4 & 8.38 & 0.970 & +65.8\%\\
-SARIMAX(3,0,0) + Fourier $K = 63$ & 208.1 & 343.5 & 12.56 & 0.970 & +64.3\%\\
-Ridge & 327.6 & 464.4 & 18.26 & 0.945 & +43.8\%\\
-Seasonal naive ($t-168$) & 447.6 & 779.5 & 17.90 & 0.844 & +23.2\%\\
-Naive ($t-1$) & 582.6 & 803.2 & 27.43 & 0.834 & 0.0\%\\
-Seasonal naive ($t-24$) & 627.3 & 1065.5 & 28.84 & 0.709 & $-7.7\%$\\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Phân phối, trend và chu kỳ theo giờ của nhãn}
+\label{sec:ts-cycles}
+\label{sec:ts-target}
+Phân phối số xe trên train có hai đỉnh, một quanh 300 xe/giờ và một quanh 4\,700 xe/giờ (Hình~\ref{fig:ts-target-hist}). Để xem mỗi
+đỉnh gồm những giờ nào, hình tô màu từng giờ theo thời điểm trong ngày, chia thành ba nhóm: ban đêm (22h--4h), ban ngày (7h--18h) và giờ
+chuyển tiếp ở giữa (5h--6h, 19h--21h).
 
 \begin{figure}[H]
 \centering
-\figureplaceholder{timeseries/ts_validation_mae.png}{MAE validation của từng mô hình.}
-\caption{MAE trên validation (xám = baseline, cam = mô hình thống kê): mọi mô hình đều vượt các baseline naive, và HistGradientBoosting tốt nhất.}
-\label{fig:ts-val}
+\figureplaceholder{timeseries/ts_target_hist.png}{Histogram của biến mục tiêu.}
+\caption{Phân phối số xe mỗi giờ trên train (15\,811 giờ có quan sát). Mỗi cột được tô màu theo thời điểm trong ngày: ban đêm
+(22h--4h), giờ chuyển tiếp (5h--6h, 19h--21h) và ban ngày (7h--18h).}
+\label{fig:ts-target-hist}
 \end{figure}
 
-Mọi mô hình đều vượt xa các baseline naive (Bảng~\ref{tab:ts-val}, Hình~\ref{fig:ts-val}).
-Baseline tốt nhất là \textbf{seasonal naive ``cùng giờ tuần trước''} (MAE 448), đúng như ACF đã gợi ý; ``cùng giờ hôm qua''
-còn tệ hơn naive thông thường (627 so với 583) vì nó chép một ngày Chủ nhật sang thứ Hai.
-Hai mô hình cây dẫn đầu vì kết hợp được lag với giờ, thứ và cờ ngày lễ một cách phi tuyến.
-\textbf{SARIMAX + Fourier đứng thứ ba với khoảng cách nhỏ} (MAE 208), vượt xa Ridge. Tăng số họa âm giúp rất nhiều
-($K = 21$: MAE 332, $K = 42$: 228, $K = 63$: 208) vì các đỉnh giờ cao điểm ngày thường rất nhọn; hệ số AR(1) bằng 0.71 cho thấy
-sai số vẫn tương quan từ giờ này sang giờ kế tiếp. SARIMAX chỉ dùng lịch và quá khứ của chuỗi, hoàn toàn diễn giải được,
-nhưng mỗi lần fit mất 10--30 giây thay vì khoảng một giây. Ridge tuyến tính theo \texttt{hour\_sin} / \texttt{hour\_cos}
-nên không vẽ được một ngày có hai đỉnh, và gần như chỉ dựa vào các lag.
-Tinh chỉnh (learning rate 0.05, 31 lá, 300 vòng lặp; MAE cross-validation trên train là 187) chỉ cải thiện MAE validation
-của HistGradientBoosting 2\%, từ 186 xuống 183: cấu hình mặc định đã gần tối ưu.
+Kết quả cho thấy đỉnh trái gần như toàn giờ đêm, vì 91\% số giờ dưới 1\,000 xe rơi vào ban đêm. Ngược lại, 93\% số giờ từ 4\,000 xe trở
+lên là giờ ban ngày, còn giờ chuyển tiếp tạo thành bướu nhỏ quanh 2\,800 xe. Như vậy, hai đỉnh đến từ việc trộn giờ đêm với giờ ngày.
+Ngoài ra, phân phối gần đối xứng (skewness $-0.13$), nên lấy log không giúp gì, và nhãn được giữ ở thang gốc.
 
-\subsection{Kết quả trên tập test}
+Hình~\ref{fig:ts-target-hour} xem kỹ hơn theo từng giờ. Trong cùng một giờ, phân phối chỉ còn một đỉnh hẹp. Bên cạnh đó, ngày thường có
+hai đỉnh giờ đi làm và tan làm, còn cuối tuần chỉ có một đỉnh quanh trưa. Như vậy, thứ trong tuần làm thay đổi hẳn hình dạng lưu lượng
+trong ngày. Chẳng hạn, lúc 7h ngày thường đang ở đỉnh, trong khi lúc 7h Chủ nhật đường vẫn còn vắng.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_target_by_hour.png}{Phân phối biến mục tiêu theo giờ trong ngày.}
+\caption{Phân phối số xe theo giờ trong ngày trên train, tách riêng ngày thường (trái) và cuối tuần (phải). Đường liền là trung vị, dải
+đậm là khoảng 25--75\%, còn dải nhạt là khoảng 5--95\%.}
+\label{fig:ts-target-hour}
+\end{figure}
+
+\begin{tsinsight}
+Mô hình cần biết cả giờ lẫn thứ, và cần học được cách thứ trong tuần làm thay đổi lưu lượng của từng giờ.
+\end{tsinsight}
+
+\subsection{Độ mạnh của chu kỳ ngày và tuần}
+\label{sec:ts-mstl}
+Để đo độ mạnh của chu kỳ ngày và chu kỳ tuần, chúng tôi tách chuỗi bằng MSTL (Bandara và cộng sự, 2021) thành
+$y_t = T_t + S^{(24)}_t + S^{(168)}_t + R_t$, gồm trend, hai thành phần seasonal và residual, rồi tính seasonal strength
+$F_S = \max\left(0,\ 1 - \operatorname{Var}(R)/\operatorname{Var}(S + R)\right)$ (Wang, Smith và Hyndman, 2006).
+
 \begin{table}[H]
 \centering
-\caption{Mô hình cuối cùng trên tập test (05/2018 -- 09/2018, chỉ các giờ có dữ liệu thật)}
-\label{tab:ts-results}
-\small
-\begin{tabular}{lrrrrr}
+\caption{Phân rã MSTL trên giai đoạn train}
+\label{tab:ts-mstl}
+\begin{tabular}{lrr}
 \toprule
-Mô hình & MAE & RMSE & MAPE (\%) & $R^2$ & Skill so với naive\\
+Thành phần & Tỷ lệ phương sai (\%) & Seasonal strength $F_S$\\
 \midrule
-Naive ($t-1$) & 583.2 & 810.4 & 26.07 & 0.828 & 0.0\%\\
-Seasonal naive ($t-24$) & 512.0 & 981.7 & 22.01 & 0.748 & +12.2\%\\
-Seasonal naive ($t-168$) & 257.2 & 535.1 & 10.41 & 0.925 & +55.9\%\\
-\textbf{HistGradientBoosting (tuned)} & \textbf{131.2} & \textbf{201.7} & \textbf{5.34} & \textbf{0.989} & \textbf{+77.5\%}\\
+Trend & 1.3 & --\\
+Seasonal ngày (24 giờ) & 78.4 & 0.94\\
+Seasonal tuần (168 giờ) & 15.2 & 0.77\\
+Residual & 4.7 & --\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Trên tập test, mô hình cuối cùng đạt \textbf{MAE 131.2 xe/giờ}, giảm 77.5\% so với dự báo naive và chỉ bằng khoảng một nửa
-sai số của baseline tốt nhất (Bảng~\ref{tab:ts-results}). Ở thang ngày, dự báo bám sát chuỗi thực tế; ở thang giờ, nó bắt được
-mọi giờ cao điểm, trong khi dự báo naive luôn trễ một giờ (Hình~\ref{fig:ts-forecast}). MAE trên test thấp hơn trên validation
-(183) vì giai đoạn test là mùa hè không có tuyết, dễ dự báo hơn.
+Hai chu kỳ chiếm phần lớn phương sai, còn trend chỉ 1.3\%, nên chuỗi không có trend dài hạn (Bảng~\ref{tab:ts-mstl}). Riêng giờ trong tuần đã giải thích \textbf{94\%
+phương sai}.
+
+\begin{tsinsight}
+Chỉ cần biết giờ trong tuần đã dự báo được phần lớn lưu lượng. Do đó, một baseline đơn giản lặp lại số xe của cùng giờ tuần trước đã
+rất mạnh. Muốn hơn baseline này, mô hình phải dự báo tốt những giờ mà lưu lượng lệch khỏi lịch
+(Mục~\ref{sec:ts-spread}).
+\end{tsinsight}
+
+\subsection{Mức phụ thuộc vào quá khứ}
+\label{sec:ts-acf}
+Để biết số xe của một giờ phụ thuộc vào các giờ trước đến đâu, chúng tôi dùng hai hàm. Hàm tự tương quan (ACF) ở lag $k$ là tương quan
+giữa số xe của một giờ và số xe $k$ giờ trước đó. Trong khi đó, hàm tự tương quan riêng phần (PACF) ở lag $k$ chỉ giữ phần tương quan mà
+các lag nhỏ hơn chưa giải thích được.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_acf_pacf.png}{ACF và PACF.}
+\caption{Trên: ACF của số xe trên train, tới lag 504 giờ. Cột cam là các lag bội số của 24 giờ, cột đỏ là các lag bội số của 168 giờ.
+Dưới: PACF tới lag 72 giờ.}
+\label{fig:ts-acf}
+\end{figure}
+
+Hình~\ref{fig:ts-acf} cho thấy ACF lên đỉnh sau mỗi 24 giờ và cao nhất ở lag 168 (0.93), kế đến là lag 1 (0.91) và lag 24 (0.86). Nói
+cách khác, số xe của một giờ giống nhất với cùng giờ tuần trước, rồi tới giờ ngay trước và cùng giờ hôm qua. Ngược lại, PACF chỉ lớn ở lag 1
+và 2, nên ngoài chu kỳ, thông tin ngắn hạn hữu ích chỉ nằm trong hai giờ gần nhất. Ngoài ra, vì chuỗi không có trend (Mục~\ref{sec:ts-mstl}),
+chúng tôi không cần differencing, tức không cần chuyển sang dự báo hiệu $y_t - y_{t-1}$.
+
+\begin{tsinsight}
+Các giá trị quá khứ đáng dùng là 1 và 2 giờ trước, cùng giờ hôm qua và cùng giờ tuần trước.
+\end{tsinsight}
+
+\subsection{Độ lệch khỏi mức thường lệ}
+\label{sec:ts-spread}
+Vì lịch đã giải thích 94\% phương sai, câu hỏi còn lại là lưu lượng thực tế lệch khỏi lịch nhiều đến đâu. Để đo điều này, chúng tôi gọi
+trung vị của cùng thứ, cùng giờ trên train là \textbf{mức thường lệ} của giờ đó. Chẳng hạn, mức thường lệ của 8h thứ Hai là trung vị của mọi
+giờ 8h thứ Hai. Sau đó, độ lệch tương đối của mỗi giờ so với mức này được tính là
+$d_t = \left(y_t - \operatorname{median}(y \mid \text{thứ}, \text{giờ})\right) / \operatorname{median}(y \mid \text{thứ}, \text{giờ})$.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_target_spread.png}{Độ phân tán theo mức và độ lệch khỏi mức thường lệ.}
+\caption{Độ lệch khỏi mức thường lệ trên train. Trái: mỗi chấm là một giờ trong tuần, với trục hoành là số xe trung bình và trục tung là
+độ lệch chuẩn của giờ đó. Phải: phân phối của độ lệch tương đối $d_t$, với trục dọc theo thang log.}
+\label{fig:ts-spread}
+\end{figure}
+
+Hình~\ref{fig:ts-spread} cho thấy ba điều về cách lưu lượng lệch khỏi mức thường lệ:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Phần lớn các tuần, cùng một giờ có số xe gần như nhau.} Ở hình bên phải, 65\% số giờ chỉ chênh tối đa 10\% so với mức
+          thường lệ (vùng xanh). Nói cách khác, nếu chỉ đoán bằng mức thường lệ, khoảng hai phần ba số giờ đã sai không quá 10\%.
+    \item \textbf{Những lần lệch lớn hầu hết là lưu lượng giảm.} Phía trái hình bên phải có một đuôi đỏ dài, gồm 2.4\% số giờ thấp hơn
+          mức thường lệ trên 30\%, có giờ gần như không có xe, chẳng hạn khi đóng đường. So sánh hai chiều, 1\% số giờ giảm mạnh nhất thấp
+          hơn mức thường lệ khoảng 1\,900 xe, trong khi 1\% số giờ tăng mạnh nhất chỉ cao hơn khoảng 930 xe. Vì có những lần giảm cực đoan
+          như vậy, excess kurtosis lên tới 28, so với 0 của phân phối chuẩn.
+    \item \textbf{Giờ đông lệch nhiều xe hơn, nhưng giờ vắng lệch nhiều phần trăm hơn.} Ở hình bên trái, mỗi chấm là một giờ trong tuần.
+          Một giờ đêm có khoảng 550 xe thường lệch khoảng 127 xe, tức khoảng 23\%. Ngược lại, một giờ cao điểm có khoảng 5\,000 xe lệch
+          khoảng 545 xe, tức chỉ khoảng 11\%.
+\end{itemize}
+
+\begin{tsinsight}
+Metric chính nên đo sai số theo số xe, để giờ đêm không bị phạt quá nặng chỉ vì sai nhiều phần trăm, và để vài giờ giảm đột ngột không
+lấn át các giờ bình thường (Mục~\ref{sec:ts-metrics}). Ngoài ra, lịch không báo trước những lần giảm này, nên mô hình chỉ có thể nhận ra
+chúng qua số xe của các giờ vừa qua.
+\end{tsinsight}
+
+\subsection{Outlier của nhãn}
+\label{sec:ts-outliers}
+Để tìm các giờ thấp bất thường ở đuôi trái, chúng tôi trừ trung vị của cùng giờ trong tuần để có residual $r_t$, rồi chuẩn hóa $r_t$ trong
+cửa sổ trượt 168 giờ theo hai cách:
+\[
+z^{\text{std}}_t = \frac{r_t - \operatorname{mean}_{168}(r)}{\operatorname{std}_{168}(r)}, \qquad
+z^{\text{robust}}_t = \frac{r_t - \operatorname{median}_{168}(r)}{1.4826 \cdot \operatorname{MAD}_{168}(r)}.
+\]
+Một giờ bị đánh dấu khi $|z_t| > 3.5$ (Iglewicz và Hoaglin, 1993).
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_outlier_compare.png}{Đóng đường tháng 7/2016: hai phương pháp.}
+\caption{Median/MAD bắt được 14/14 giờ đóng đường, còn mean/std bắt được 0/14. Lưu lượng tháng 7/2016 trên train, với vùng vàng là
+14 giờ đóng đường. Trên: lưu lượng thực tế, mức thường lệ và các giờ bị
+mỗi cách đánh dấu. Dưới: điểm $z$ của từng giờ theo hai cách, với hai đường chấm ngang là ngưỡng $\pm 3.5$.}
+\label{fig:ts-outlier}
+\end{figure}
+
+Trong đợt đóng đường tháng 7/2016, median/MAD bắt được \textbf{14/14} giờ, còn mean/std bắt được \textbf{0/14} (Hình~\ref{fig:ts-outlier}),
+vì chính các giờ đóng đường làm độ lệch chuẩn của cửa sổ tăng vọt.
+
+\begin{table}[H]
+\centering
+\caption{Mười ngày có nhiều giờ bị median/MAD đánh dấu nhất trên train}
+\label{tab:ts-flagged-days}
+\small
+\begin{tabular}{lrlrr}
+\toprule
+Ngày & Giờ bị đánh dấu & Ngày lễ & Giờ có tuyết & Cả ngày so với thường lệ\\
+\midrule
+Thứ Hai 29/05/2017 & 15 & Memorial Day & 0 & $-36\%$\\
+Thứ Bảy 23/07/2016 & 14 & -- & 0 & $-90\%$\\
+Thứ Năm 23/11/2017 & 14 & Lễ Tạ ơn & 0 & $-45\%$\\
+Thứ Ba 04/07/2017 & 13 & Quốc khánh & 0 & $-41\%$\\
+Thứ Năm 24/11/2016 & 11 & Lễ Tạ ơn & 4 & $-46\%$\\
+Thứ Hai 30/05/2016 & 9 & Memorial Day & 0 & $-35\%$\\
+Chủ nhật 24/07/2016 & 9 & -- & 0 & $-63\%$\\
+Chủ nhật 11/12/2016 & 9 & -- & 24 & $-26\%$\\
+Thứ Hai 04/09/2017 & 9 & Labor Day & 0 & $-30\%$\\
+Thứ Hai 02/01/2017 & 8 & Năm mới & 9 & $-39\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:ts-flagged-days} liệt kê mười ngày có nhiều giờ bị median/MAD đánh dấu nhất trên train. Cả mười ngày đều có lý do rõ
+ràng: bảy ngày là ngày lễ, hai ngày là đợt đóng đường 23--24/7/2016, và một ngày có tuyết suốt 24 giờ. Tuy vậy, nếu xét cả 640 giờ bị đánh
+dấu, chỉ 43\% rơi vào ngày lễ, ngày có tuyết hoặc giờ đóng đường. Các giờ còn lại không có lý do nào trong dữ liệu, có thể do sự cố giao
+thông.
+
+Dù có lý do hay không, số xe ở các giờ này vẫn nằm trong khoảng hợp lý, khác với các lỗi cảm biến ở Mục~\ref{sec:ts-quality}. Vì vậy,
+chúng tôi \textbf{giữ nguyên} số xe của mọi giờ bị đánh dấu. Ngoài ra, cờ outlier không được dùng làm feature cho mô hình. Lý do là để đánh
+dấu một giờ, phương pháp trên dùng cửa sổ 168 giờ đặt giữa giờ đó, nên cần cả các giờ phía sau, tức dữ liệu tương lai mà lúc dự báo chưa
+có. Cờ này chỉ được dùng ở Mục~\ref{sec:ts-errors} để xem mô hình sai nhiều nhất ở đâu.
+
+\begin{tsinsight}
+57\% số giờ bị đánh dấu không có lý do nào trong dữ liệu, nên mô hình không thể biết trước chúng. Vì vậy, một phần sai số lớn là không tránh
+được, và mô hình chỉ có thể phản ứng sau khi thấy số xe của giờ vừa qua giảm.
+\end{tsinsight}
+
+\subsection{Tác động của thời tiết}
+\label{sec:ts-weather}
+\label{sec:ts-inputs}
+Các biến thời tiết dạng số hiếm khi khác 0. Chẳng hạn, \texttt{rain\_1h} bằng 0 ở 97.8\% số giờ trên train. Riêng \texttt{snow\_1h} gần như
+không ghi được tuyết, vì cột này chỉ khác 0 ở 10 giờ, trong khi 844 giờ có \texttt{weather\_main} là \texttt{Snow}. Do đó, để biết giờ nào có tuyết và tuyết nặng
+hay nhẹ, chúng tôi dựa vào cột mô tả thời tiết. Cột \texttt{snow\_1h} vẫn được giữ trong bộ feature, nhưng gần như không mang thông tin.
+
+Nếu tính thẳng tương quan giữa các biến thời tiết dạng số và số xe, mọi hệ số đều nhỏ ($|r| \le 0.13$). Tuy nhiên, con số này dễ gây hiểu
+lầm, vì số xe phụ thuộc chủ yếu vào giờ trong ngày. Chẳng hạn, sương mù hay xuất hiện lúc rạng sáng, khi đường vốn đã vắng, nên tương quan
+thô gộp lẫn tác động của sương mù với tác động của giờ. Để tách riêng tác động của thời tiết, chúng tôi so mỗi giờ với mức thường lệ của cùng
+thứ, cùng giờ (Mục~\ref{sec:ts-spread}), và chỉ xét các giờ ban ngày không trùng ngày lễ.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_weather_intensity.png}{Chênh lệch theo mô tả thời tiết.}
+\caption{Chênh lệch lưu lượng ban ngày so với cùng thứ, cùng giờ, theo mô tả thời tiết. Chấm là mức chênh trung bình, thanh ngang là
+khoảng tin cậy 95\%, còn kích thước chấm và con số trong ngoặc là số giờ ban ngày.}
+\label{fig:ts-weather}
+\end{figure}
+
+Hình~\ref{fig:ts-weather} cho thấy phần lớn giá trị của cột \texttt{weather\_description} chỉ làm lưu lượng lệch dưới 4\%. Ngoại lệ rõ nhất
+là các giờ có \texttt{weather\_description} bằng \texttt{"snow"}, khi lưu lượng \textbf{giảm khoảng 21\%}, trong khi \texttt{"light snow"}
+chỉ làm giảm khoảng 5\%. Tương tự, \texttt{"heavy intensity rain"} làm giảm khoảng 9\%, còn \texttt{"light rain"} và
+\texttt{"moderate rain"} chỉ khoảng 2\%.
+
+\begin{tsinsight}
+Tác động của thời tiết theo ngưỡng cường độ, và cường độ chỉ có trong \texttt{weather\_description}.
+\end{tsinsight}
+
+\subsection{Tác động của ngày lễ}
+\label{sec:ts-holiday}
+Để đo tác động của ngày lễ, chúng tôi so tổng lưu lượng của mỗi ngày lễ với một ngày bình thường, tức trung vị của cùng thứ trong bốn tuần
+trước và bốn tuần sau. Hình~\ref{fig:ts-holiday} cho thấy các ngày lễ chia thành hai nhóm rõ rệt. Sáu ngày lễ lớn gồm Lễ Tạ ơn, Quốc khánh,
+Năm mới, Memorial Day, Labor Day và Giáng sinh, với lưu lượng giảm trung bình 33--48\%. Ngược lại, các ngày lễ còn lại giảm tối đa 14\%, và
+State Fair còn tăng nhẹ. Giữa hai nhóm có một khoảng trống rộng, từ $-14\%$ đến $-33\%$, nên chúng tôi lấy ngưỡng $-30\%$ để tách.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_holiday_each.png}{Từng ngày lễ so với một ngày bình thường.}
+\caption{Mức thay đổi tổng lưu lượng của từng ngày lễ trong train so với một ngày bình thường cùng thứ. Mỗi cột là mức thay đổi trung bình
+của một ngày lễ, ghi ở cột bên phải, còn mỗi chấm trắng là một lần xuất hiện trong năm 2016 hoặc 2017. Cột đỏ là ngày lễ lớn, cột xanh là các
+ngày lễ khác, và đường gạch đứng là ngưỡng $-30\%$.}
+\label{fig:ts-holiday}
+\end{figure}
+
+\begin{tsinsight}
+Mô hình cần hai cờ: \texttt{is\_holiday} cho mọi ngày lễ và \texttt{is\_major\_holiday} cho sáu ngày lễ lớn. Nhờ vậy, mô hình phân biệt được
+ngày lễ làm lưu lượng giảm khoảng 40\% với ngày lễ gần như không làm thay đổi gì. Tuy nhiên, mỗi ngày lễ chỉ xuất hiện 1--2 lần trong train,
+nên Mục~\ref{sec:ts-test} kiểm tra lại cách tách này trên Quốc khánh 2018, một ngày lễ mô hình chưa thấy.
+\end{tsinsight}
+
+\subsection{Hình dạng cuối cùng của dữ liệu}
+\label{sec:ts-shape}
+Bảng~\ref{tab:ts-shape} tóm tắt những gì EDA tìm được. Mỗi dòng gồm điều thấy được, con số chứng minh và hệ quả cho mô hình. Các lựa chọn ở
+Mục~\ref{sec:ts-features} và~\ref{sec:ts-models} đều dựa vào cột cuối của bảng.
+
+\begin{table}[H]
+\centering
+\caption{Tóm tắt kết quả EDA trên train và hệ quả cho mô hình}
+\label{tab:ts-shape}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.8cm}}
+\toprule
+Khía cạnh & Điều thấy được & Con số chính & Hệ quả cho mô hình\\
+\midrule
+Trend & Lưu lượng không tăng hay giảm dần qua hai năm & trend chỉ chiếm 1.3\% phương sai (\ref{sec:ts-mstl}) & không cần feature trend, không cần differencing\\
+Chu kỳ & Lưu lượng lặp lại theo ngày và theo tuần, và hình dạng trong ngày khác giữa ngày thường với cuối tuần & giờ trong tuần giải thích 94\% phương sai (\ref{sec:ts-cycles}, \ref{sec:ts-mstl}) & dùng giờ, thứ và học được cách hai yếu tố này kết hợp\\
+Phụ thuộc quá khứ & Một giờ giống nhất với cùng giờ tuần trước, rồi tới giờ ngay trước & ACF lag 168 = 0.93, lag 1 = 0.91, PACF lớn ở lag 1--2 (\ref{sec:ts-acf}) & dùng lag 1, 2, 24 và 168\\
+Độ lệch khỏi mức thường lệ & Phần lớn các giờ sát mức thường lệ, nhưng đôi khi lưu lượng giảm rất mạnh & 65\% số giờ lệch trong $\pm 10\%$, excess kurtosis 28 (\ref{sec:ts-spread}) & chọn MAE, dùng các giờ vừa qua để nhận ra ngày bất thường\\
+Outlier & Các giờ thấp bất thường là sự kiện thật như ngày lễ, đóng đường, tuyết & median/MAD bắt 14/14 giờ đóng đường (\ref{sec:ts-outliers}) & giữ nguyên nhãn, chỉ dùng cờ outlier khi phân tích lỗi\\
+Thời tiết & Phần lớn thời tiết gần như không ảnh hưởng, riêng các giờ có tuyết ở mức \texttt{"snow"} làm giảm mạnh & \texttt{weather\_description} = \texttt{"snow"}: $-21\%$, phần lớn giá trị khác dưới $4\%$ (\ref{sec:ts-weather}) & dùng \texttt{weather\_description} để có cường độ\\
+Ngày lễ & Ngày lễ lớn làm lưu lượng giảm mạnh, ngày lễ khác gần như không & $-33\%$ đến $-48\%$, so với tối đa $-14\%$ (\ref{sec:ts-holiday}) & hai cờ \texttt{is\_holiday} và \texttt{is\_major\_holiday}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Feature, encoding và scaling}
+\label{sec:ts-features}
+Mỗi nhóm feature ở Bảng~\ref{tab:ts-features} ứng với một dòng của Bảng~\ref{tab:ts-shape} và chỉ dùng thông tin có tại cuối giờ $t-1$.
+
+\begin{table}[H]
+\centering
+\caption{Các feature và căn cứ}
+\label{tab:ts-features}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{6.0cm}}
+\toprule
+Nhóm & Feature & Căn cứ\\
+\midrule
+Lag & $y_{t-1}$, $y_{t-2}$, $y_{t-24}$, $y_{t-168}$ & phụ thuộc quá khứ (\ref{sec:ts-acf})\\
+Rolling & trung bình, độ lệch chuẩn của 24 giờ qua & mức của ngày gần nhất, nhận ra ngày bất thường (\ref{sec:ts-spread})\\
+Lịch & giờ, thứ, tháng dạng sin/cos, \texttt{is\_weekend} & chu kỳ và tương tác giờ $\times$ thứ (\ref{sec:ts-cycles}); tháng cho biết mùa, vì tuyết chỉ có vào mùa đông (\ref{sec:ts-weather})\\
+Ngày lễ & \texttt{is\_holiday}, \texttt{is\_major\_holiday} (sáu ngày lễ lớn) & hai nhóm ngày lễ (\ref{sec:ts-holiday})\\
+Thời tiết & \texttt{temp}, \texttt{rain\_1h}, \texttt{snow\_1h}, \texttt{clouds\_all}, \texttt{n\_weather}, \texttt{weather\_main}, \texttt{weather\_description} của giờ trước & tác động theo cường độ (\ref{sec:ts-weather})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trước khi đưa vào mô hình, các feature ở Bảng~\ref{tab:ts-features} được xử lý thêm như sau:
+\begin{itemize}[leftmargin=1.5cm]
+    \item Giờ, thứ và tháng được encode bằng sin/cos. Nhờ vậy, 23h nằm cạnh 0h và tháng 12 nằm cạnh tháng 1, điều mà cách đánh số
+          0--23 không làm được.
+    \item Biến phân loại được encode bằng \texttt{OneHotEncoder(handle\_unknown="ignore")}, vì \texttt{weather\_description} có thể gặp giá
+          trị chưa thấy khi huấn luyện. Khi đó, encoder bỏ qua giá trị mới thay vì báo lỗi.
+    \item Biến số được chuẩn hóa bằng \texttt{StandardScaler}. Bước này cần cho Ridge, còn mô hình cây không bị ảnh hưởng.
+    \item Cả hai bước encoding và scaling nằm trong \texttt{Pipeline} của từng mô hình, nên chúng chỉ được fit trên dữ liệu huấn luyện.
+    \item Hai lag $y_{t-1}$ và $y_{t-2}$ tương quan cao ($r = 0.91$), nên Ridge dùng phạt L2 để hệ số ổn định.
+\end{itemize}
+Cuối cùng, sau khi bỏ tuần đầu tiên, vốn chưa có lag 168, và các dòng có nhãn là giá trị điền, còn lại 22\,969 dòng để huấn luyện và đánh
+giá.
+
+\section{Metric và mô hình}
+\label{sec:ts-models}
+
+\subsection{Chọn metric}
+\label{sec:ts-metrics}
+Chúng tôi chọn \textbf{MAE} $= \frac{1}{n}\sum_t |y_t - \hat y_t|$ làm metric chính, tức số xe dự báo sai trung bình mỗi giờ. Lựa chọn này
+dựa trên hai lý do:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{MAE đo đúng điều nhà vận hành cần biết.} Nhà vận hành cần biết dự báo sai bao nhiêu xe, và MAE trả lời câu hỏi đó bằng
+          cùng đơn vị với nhãn.
+    \item \textbf{MAE phù hợp với hai đặc điểm của dữ liệu ở Mục~\ref{sec:ts-spread}.} MAE tính mỗi giờ theo đúng số xe bị sai. Vì vậy,
+          giờ đêm sai ít xe nên không bị phạt quá nặng dù sai nhiều phần trăm. Bên cạnh đó, khi đường bị đóng hay có sự cố, mô hình có thể
+          sai tới vài nghìn xe trong một giờ. MAE chỉ cộng đúng số xe sai này, chứ không bình phương lên, nên vài giờ như vậy không lấn át sai
+          số của hàng nghìn giờ bình thường.
+\end{itemize}
+Bên cạnh MAE, chúng tôi báo kèm RMSE để thấy mô hình có hay sai lớn không.
+
+Ngoài ra, chúng tôi dùng \textbf{skill score} để so mô hình với một baseline. Đây là cách đo phổ biến trong dự báo, đặc biệt trong dự báo
+thời tiết (Hyndman và Athanasopoulos, 2021):
+\[
+\text{skill} = 1 - \frac{\text{MAE}_\text{mô hình}}{\text{MAE}_\text{baseline}}.
+\]
+Skill cho biết mô hình giảm được bao nhiêu phần trăm sai số so với baseline. Chẳng hạn, skill bằng 50\% nghĩa là MAE của mô hình chỉ bằng
+một nửa MAE của baseline. Skill bằng 0 nghĩa là mô hình không tốt hơn baseline, còn skill âm nghĩa là mô hình còn kém hơn.
+
+\subsection{Baseline và mô hình ứng viên}
+\label{sec:ts-baselines}
+Baseline là các dự báo đơn giản, không cần huấn luyện, dùng làm mốc để so sánh. Chúng tôi dùng ba baseline: naive lặp lại số xe của giờ
+vừa qua ($\hat y_t = y_{t-1}$), cùng giờ hôm qua ($\hat y_t = y_{t-24}$) và cùng giờ tuần trước ($\hat y_t = y_{t-168}$). Một mô hình chỉ
+đáng dùng nếu thắng được các baseline này, đặc biệt là cùng giờ tuần trước, vốn đã rất mạnh (Mục~\ref{sec:ts-mstl}).
+
+Bên cạnh baseline, chúng tôi thử bốn nhóm mô hình. Mỗi nhóm giúp trả lời một câu hỏi về dữ liệu:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Ridge với lịch dạng sin/cos.} Đây là mô hình tuyến tính dùng đúng bộ feature ở Mục~\ref{sec:ts-features}. Mô hình này cho
+          biết một quan hệ tuyến tính đơn giản có đủ để dự báo hay không.
+    \item \textbf{Ridge với one-hot giờ trong tuần.} Mô hình này thêm 168 biến giả, mỗi biến ứng với một giờ trong tuần, nên học được mức
+          thường lệ riêng của từng giờ. So sánh hai bản Ridge cho biết sai số đến từ quan hệ phi tuyến hay từ cách biểu diễn lịch.
+    \item \textbf{Random Forest và HistGradientBoosting.} Hai mô hình cây tự chia dữ liệu theo giờ, thứ và ngưỡng thời tiết, nên học được
+          tương tác giữa các feature mà không cần mô tả sẵn.
+    \item \textbf{SARIMAX + Fourier.} Đây là một mô hình thống kê cổ điển cho chuỗi thời gian, dùng làm mốc so sánh với các mô hình học máy.
+\end{itemize}
+
+Trong các mô hình trên, SARIMAX + Fourier (Hyndman và Athanasopoulos, 2021) cần chọn thêm hai tham số. Mô hình biểu diễn chu kỳ tuần bằng
+$K$ cặp sóng sin/cos có chu kỳ 168 giờ, và $K$ càng lớn thì hình dạng tuần càng chi tiết. Phần còn lại được mô hình hóa bằng AR($p$), tức
+dùng $p$ giờ ngay trước. Bảng~\ref{tab:ts-sarimax} thử $K \in \{21, 42, 63\}$ và $p \in \{1, 2, 3\}$. Kết quả cho thấy $K$ quyết định gần hết
+sai số: khi $K$ tăng từ 21 lên 63, MAE validation giảm từ 332--370 xuống 206--208 xe/giờ. Ngược lại, $p$ gần như không ảnh hưởng. Vì vậy,
+chúng tôi chọn $K = 63$, $p = 1$, cấu hình có MAE validation thấp nhất.
+
+\begin{table}[H]
+\centering
+\caption{Lưới tham số của SARIMAX + Fourier. In đậm là cấu hình được chọn theo MAE validation.}
+\label{tab:ts-sarimax}
+\small
+\begin{tabular}{rrrr}
+\toprule
+$K$ & $p$ & AIC (train) & MAE validation\\
+\midrule
+21 & 1 & 259\,791 & 370.3\\
+21 & 2 & 259\,455 & 356.8\\
+21 & 3 & 258\,416 & 331.8\\
+42 & 1 & 251\,537 & 231.1\\
+42 & 2 & 251\,082 & 231.0\\
+42 & 3 & 250\,905 & 228.4\\
+\textbf{63} & \textbf{1} & 250\,123 & \textbf{206.3}\\
+63 & 2 & 249\,742 & 208.1\\
+63 & 3 & \textbf{249\,717} & 208.1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tuning và cách chọn mô hình cuối}
+\label{sec:ts-tuning}
+Hai mô hình cây có vài tham số cần chọn trước khi huấn luyện, chẳng hạn learning rate hay số lá của mỗi cây. Chúng tôi thử mọi tổ hợp trong
+Bảng~\ref{tab:ts-tuning} bằng \texttt{GridSearchCV}. Để giữ đúng thứ tự thời gian, train được chia thành 3 fold bằng \texttt{TimeSeriesSplit},
+và mỗi fold học trên phần quá khứ rồi đánh giá trên giai đoạn ngay sau đó. Với HistGradientBoosting, sáu cấu hình chỉ chênh nhau 6~xe/giờ, nên
+mô hình ít nhạy với tham số. Với Random Forest, việc chỉ xét một phần ba số feature ở mỗi lần chia giúp giảm CV MAE từ 186.9 xuống 180.0.
+
+\begin{table}[H]
+\centering
+\caption{Lưới tuning và MAE trung bình trên 3 fold của \texttt{TimeSeriesSplit} (train). HistGradientBoosting dùng 300 vòng lặp ở mọi cấu hình. In đậm là cấu hình được chọn.}
+\label{tab:ts-tuning}
+\small
+\begin{tabular}{llrr}
+\toprule
+Mô hình & Tham số & CV MAE & Độ lệch chuẩn giữa fold\\
+\midrule
+HistGradientBoosting & \textbf{learning rate 0.05, 31 lá} & \textbf{185.4} & 20.4\\
+ & learning rate 0.1, 15 lá & 188.1 & 20.6\\
+ & learning rate 0.05, 63 lá & 188.6 & 24.2\\
+ & learning rate 0.05, 15 lá & 189.6 & 17.9\\
+ & learning rate 0.1, 31 lá & 190.0 & 22.4\\
+ & learning rate 0.1, 63 lá & 191.4 & 24.7\\
+\midrule
+Random Forest & \textbf{1/3 feature, tối thiểu 1 mẫu ở lá} & \textbf{180.0} & 17.2\\
+ & 1/3 feature, tối thiểu 5 mẫu ở lá & 185.7 & 18.4\\
+ & tất cả feature, tối thiểu 1 mẫu ở lá & 186.9 & 19.8\\
+ & tất cả feature, tối thiểu 5 mẫu ở lá & 190.9 & 22.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sau khi tune, chúng tôi chọn mô hình có MAE thấp nhất trên validation. Tuy nhiên, MAE của vài mô hình rất sát nhau, nên cần biết chênh lệch đó
+có thật hay chỉ do ngẫu nhiên. Vì vậy, chúng tôi tính khoảng tin cậy 95\% cho hiệu MAE giữa hai mô hình bằng block bootstrap (Künsch, 1989).
+Phương pháp này lấy mẫu lại theo từng khối 24 giờ liên tiếp, để giữ tương quan giữa các giờ gần nhau. Nếu khoảng tin cậy chứa 0,
+hai mô hình được coi là ngang nhau. Để chắc kết luận không phụ thuộc vào độ dài khối, chúng tôi tính lại với khối 168 giờ. Kết quả nằm ở cột
+cuối của Bảng~\ref{tab:ts-val} (Mục~\ref{sec:ts-val}). Cuối cùng, mô hình được chọn được fit lại trên train + validation và chấm đúng một lần trên test.
+
+\section{Kết quả và đánh giá}
+\label{sec:ts-results}
+
+\subsection{So sánh trên tập validation}
+\label{sec:ts-val}
+Bảng~\ref{tab:ts-val} xếp các mô hình theo MAE trên validation. Cột cuối là hiệu MAE so với mô hình đứng đầu, kèm khoảng tin cậy 95\%. Nếu
+khoảng này chứa 0, mô hình đó ngang mô hình đứng đầu về thống kê.
+
+\begin{table}[H]
+\centering
+\caption{So sánh các mô hình trên validation (12/2017 -- 04/2018, 3\,607 giờ). Hiệu MAE là MAE của HistGradientBoosting (tuned) trừ MAE của mô hình trong dòng, giá trị âm nghĩa là HistGradientBoosting tốt hơn. Khoảng tin cậy tính bằng block bootstrap với khối 24 giờ.}
+\label{tab:ts-val}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Mô hình & MAE & RMSE & Skill ($t-168$) & Hiệu MAE [CI 95\%]\\
+\midrule
+\textbf{HistGradientBoosting (tuned)} & \textbf{185.7} & \textbf{299.0} & \textbf{+58.5\%} & --\\
+Random Forest (tuned) & 185.7 & 304.8 & +58.5\% & $-0.1$ $[-5.6;\ 4.6]$\\
+Ridge + one-hot giờ trong tuần & 188.9 & 308.7 & +57.8\% & $-3.3$ $[-13.5;\ 5.1]$\\
+HistGradientBoosting (mặc định) & 190.7 & 303.6 & +57.4\% & $-5.1$ $[-7.6;\ -2.7]$\\
+Random Forest (mặc định) & 200.2 & 341.3 & +55.3\% & $-14.5$ $[-22.9;\ -6.5]$\\
+SARIMAX(1,0,0) + Fourier $K = 63$ & 206.3 & 340.1 & +53.9\% & $-20.6$ $[-36.0;\ -6.9]$\\
+Ridge (lịch sin/cos) & 329.1 & 465.9 & +26.5\% & $-143.4$ $[-161.6;\ -126.2]$\\
+Seasonal naive ($t-168$) & 447.6 & 779.5 & 0.0\% & --\\
+Naive ($t-1$) & 582.6 & 803.2 & $-30.1\%$ & --\\
+Seasonal naive ($t-24$) & 627.3 & 1065.5 & $-40.1\%$ & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{MAE (xe/giờ) của ba baseline trên validation theo thứ trong tuần}
+\label{tab:ts-weekday}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Baseline & T2 & T3 & T4 & T5 & T6 & T7 & CN\\
+\midrule
+Naive ($t-1$) & 601 & 664 & 669 & 672 & 618 & 440 & 424\\
+Cùng giờ hôm qua ($t-24$) & \textbf{1\,173} & 548 & 336 & 277 & 306 & \textbf{1\,088} & 634\\
+Cùng giờ tuần trước ($t-168$) & 679 & 537 & 244 & 321 & 329 & 594 & 420\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Từ Bảng~\ref{tab:ts-val}, chúng tôi rút ra năm kết quả:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Cùng giờ tuần trước là baseline tốt nhất.} Ngược lại, cùng giờ hôm qua còn thua cả naive. Bảng~\ref{tab:ts-weekday} cho
+          thấy lý do: baseline này sai rất nặng vào thứ Hai và thứ Bảy, vì khi đó nó lấy Chủ nhật để đoán thứ Hai và thứ Sáu để đoán thứ Bảy.
+    \item \textbf{Cách biểu diễn lịch quan trọng hơn loại mô hình.} Ridge với sin/cos có MAE 329.1, kém xa các mô hình cây. Tuy nhiên, chỉ
+          cần thêm one-hot giờ trong tuần, MAE của Ridge giảm xuống 188.9 và ngang mô hình tốt nhất về thống kê. Như vậy, một mô hình tuyến
+          tính đã đủ tốt nếu được cho biết mức thường lệ của từng giờ trong tuần.
+    \item \textbf{Tuning giúp cả hai mô hình cây.} MAE của HistGradientBoosting giảm từ 190.7 xuống 185.7, còn Random Forest giảm từ 200.2
+          xuống 185.7. Sau tuning, hai mô hình chỉ chênh nhau 0.1 xe/giờ.
+    \item \textbf{SARIMAX + Fourier kém các mô hình học máy.} Mô hình này đạt MAE 206.3, cao hơn mô hình tốt nhất 21 xe/giờ, và khoảng tin
+          cậy không chứa 0.
+    \item \textbf{Ba mô hình đứng đầu ngang nhau về thống kê.} Khoảng tin cậy của Random Forest (tuned) là $[-5.6;\ 4.6]$ và của Ridge +
+          one-hot giờ trong tuần là $[-13.5;\ 5.1]$, đều chứa 0. Bốn mô hình còn lại có khoảng tin cậy nằm hẳn dưới 0, nên thua
+          HistGradientBoosting (tuned) thật sự. Với khối 168 giờ, hai khoảng trên thành $[-4.7;\ 3.6]$ và $[-16.6;\ 7.2]$, vẫn chứa 0, còn
+          bốn khoảng kia vẫn không chứa 0. Vì vậy, kết luận không đổi theo độ dài khối.
+\end{itemize}
+Theo MAE validation, chúng tôi chọn HistGradientBoosting đã tune làm mô hình cuối. Vì Ridge với one-hot giờ trong tuần ngang nó về thống kê,
+mô hình này là lựa chọn hợp lý nếu cần dễ giải thích hơn.
+
+\subsection{Kết quả trên tập test}
+\label{sec:ts-test}
+Mô hình cuối được fit lại trên train + validation, rồi dự báo từng giờ của test, từ 05/2018 đến 09/2018 (Bảng~\ref{tab:ts-results}).
+
+\begin{table}[H]
+\centering
+\caption{Mô hình cuối trên test (05/2018 -- 09/2018, 3\,666 giờ có dữ liệu thật)}
+\label{tab:ts-results}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Mô hình & MAE & RMSE & Skill ($t-168$)\\
+\midrule
+Naive ($t-1$) & 583.2 & 810.4 & $-126.7\%$\\
+Seasonal naive ($t-24$) & 512.0 & 981.7 & $-99.0\%$\\
+Seasonal naive ($t-168$) & 257.2 & 535.1 & 0.0\%\\
+\textbf{HistGradientBoosting (tuned)} & \textbf{130.8} & \textbf{200.7} & \textbf{+49.2\%}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trên test, mô hình sai trung bình \textbf{130.8 xe/giờ}, khoảng 4\% lưu lượng trung bình. Sai số này thấp hơn baseline cùng giờ tuần trước
+\textbf{49\%}. Khoảng tin cậy 95\% của mức giảm là 90--171 xe/giờ (khối 24 giờ) và không chứa 0, nên mô hình thật sự tốt hơn baseline.
+Hình~\ref{fig:ts-forecast} minh họa điều này theo từng giờ. Dự báo của mô hình bám sát thực tế, còn naive luôn trễ một giờ, vì nó chỉ lặp lại
+số xe của giờ trước.
 
 \begin{figure}[H]
 \centering
 \figureplaceholder{timeseries/ts_forecast_test.png}{Dự báo so với thực tế trên tập test.}
-\caption{Dự báo so với thực tế trên test: MAE 131 xe/giờ (skill $+78\%$ so với naive). Trên: trung bình ngày trong toàn bộ giai đoạn test; dưới: hai tuần cuối theo từng giờ, dự báo naive trễ một giờ.}
+\caption{Dự báo bám sát thực tế, với MAE 130.8 xe/giờ so với 257.2 của baseline cùng giờ tuần trước. Dự báo của mô hình so với thực tế
+trên test. Trên: trung bình ngày của cả giai đoạn test. Dưới: từng giờ trong ba ngày thường
+24--26/9/2018, kèm dự báo naive (đường chấm).}
 \label{fig:ts-forecast}
 \end{figure}
 
-\textbf{Đặc trưng ngày lễ có giúp ích không?} Giai đoạn test chứa Memorial Day, Quốc khánh (4/7) và Labor Day.
-Danh sách ngày lễ lớn được chọn chỉ trên train, nên đây là một phép kiểm tra trên dữ liệu chưa thấy.
-Quốc khánh 2018 rơi vào thứ Tư: dự báo seasonal naive lặp lại một thứ Tư bình thường và sai trung bình 1957 xe/giờ,
-trong khi mô hình, nhờ biết \texttt{is\_holiday} / \texttt{is\_major\_holiday} và thấy các lag buổi sáng thấp,
-chỉ sai \textbf{251 xe/giờ} (Hình~\ref{fig:ts-holiday-forecast}). Đây là câu trả lời thực tế cho câu hỏi về ngày lễ ở phần EDA.
+\textbf{Ngày lễ chưa thấy.} Quốc khánh 4/7/2018 rơi vào thứ Tư, và mô hình chưa từng thấy ngày này khi huấn luyện. Seasonal naive lặp lại
+một thứ Tư bình thường nên dự báo quá cao, sai trung bình 1\,957 xe/giờ. Ngược lại, mô hình, vốn có cờ ngày lễ lớn, chỉ sai
+\textbf{238 xe/giờ} (Hình~\ref{fig:ts-holiday-forecast}). Đây mới là một ngày minh họa, nhưng cho thấy cách tách nhóm ngày lễ ở
+Mục~\ref{sec:ts-holiday} vẫn đúng trên dữ liệu mới.
 
 \begin{figure}[H]
 \centering
 \figureplaceholder{timeseries/ts_holiday_forecast.png}{Dự báo ngày 4/7/2018.}
-\caption{Quốc khánh Mỹ, 4/7/2018: MAE của mô hình là 251 xe/giờ so với 1957 của dự báo seasonal naive.}
+\caption{Trong ngày Quốc khánh 4/7/2018, mô hình sai trung bình 238 xe/giờ, còn seasonal naive sai 1\,957 xe/giờ. Lưu lượng thực tế,
+dự báo của mô hình và seasonal naive ($t-168$) theo từng giờ, từ 2/7 đến 6/7/2018. Vùng xanh là ngày Quốc
+khánh 4/7/2018.}
 \label{fig:ts-holiday-forecast}
 \end{figure}
 
-\subsection{Phân tích lỗi và tầm quan trọng của đặc trưng}
-Phần dư không bị lệch (trung bình $-2$ xe/giờ) và đối xứng với đuôi dày (Hình~\ref{fig:ts-residuals}).
-MAE thấp nhất vào ban đêm (dưới 50 lúc 1--4h) và cao nhất lúc \textbf{23h ($\approx$ 230)} và ở \textbf{đỉnh sáng 7h
-($\approx$ 200)}: lúc lưu lượng tăng vọt buổi sáng và lúc tối muộn là khi một giờ lịch sử cho biết ít nhất về giờ tiếp theo.
+\subsection{Phân tích sai số và feature importance}
+\label{sec:ts-errors}
+\textbf{Sai số theo giờ.} Residual, tức thực tế trừ dự báo, có trung bình $-0.3$ xe/giờ, nên mô hình không dự báo cao hơn hay thấp hơn một
+cách có hệ thống. Mô hình sai nhiều nhất lúc 7h và 23h, với MAE 203 và 230 xe/giờ, là những lúc lưu lượng thay đổi nhanh nhất trong ngày.
+
+\textbf{Feature importance.} Để biết mô hình dựa vào feature nào, chúng tôi dùng permutation importance. Cách này xáo trộn ngẫu nhiên giá trị
+của một nhóm feature rồi đo MAE tăng bao nhiêu, và MAE tăng càng nhiều thì nhóm đó càng quan trọng. Chúng tôi xáo theo nhóm, chẳng hạn cả
+$y_{t-1}$ và $y_{t-2}$ cùng lúc, vì nếu chỉ xáo một feature thì mô hình vẫn lấy được thông tin từ feature tương quan với nó.
 
 \begin{figure}[H]
 \centering
-\figureplaceholder{timeseries/ts_residuals.png}{Phân phối phần dư và MAE theo giờ.}
-\caption{Phần dư trên test: trung bình $-2$ xe/giờ (không lệch); MAE lớn nhất lúc 23h và ở đỉnh sáng 7h.}
-\label{fig:ts-residuals}
-\end{figure}
-
-Permutation importance được tính trên tập test \emph{sau khi} đã chọn mô hình và không dùng để thay đổi gì;
-nó chỉ mô tả mô hình cuối cùng. Kết quả xác nhận EDA (Hình~\ref{fig:ts-importance}): xáo trộn $y_{t-1}$ làm MAE tăng khoảng
-900, tiếp theo là \texttt{hour\_cos} ($\approx$ 540) và $y_{t-168}$ ($\approx$ 220), tức trí nhớ ngắn hạn, chu kỳ ngày và
-chu kỳ tuần. Các đặc trưng thời tiết và ngày lễ gần như không đóng góp \emph{trên giai đoạn test này}: không có tuyết và chỉ có
-ba ngày lễ, nên giá trị của chúng không thể hiện ra, dù EDA cho thấy chúng quan trọng vào mùa đông và ngày lễ.
-
-\begin{figure}[H]
-\centering
-\figureplaceholder{timeseries/ts_importance.png}{Permutation importance trên test.}
-\caption{Permutation importance trên tập test (mức tăng MAE khi xáo trộn một đặc trưng): $y_{t-1}$ quan trọng nhất, rồi đến giờ trong ngày và $y_{t-168}$.}
+\figureplaceholder{timeseries/ts_importance.png}{Permutation importance theo nhóm, mùa đông và mùa hè.}
+\caption{Mức tăng MAE khi xáo trộn từng nhóm feature (permutation importance), đo trên validation (mùa đông) và test (mùa hè). Thanh
+nhỏ ở đầu cột là độ lệch chuẩn qua 5 lần xáo.}
 \label{fig:ts-importance}
 \end{figure}
 
-\textbf{Các sai số lớn nhất.} 66\% trong 50 sai số lớn nhất trên test rơi vào các giờ bị bộ phát hiện robust đánh dấu ngoại lai,
-dù các giờ này chỉ chiếm 3.1\% giai đoạn test. Vậy những lần dự báo sai nặng nhất rơi vào \textbf{sự kiện bất thường}. Đây là mô tả, không phải bằng chứng độc lập:
-\texttt{is\_outlier} đánh dấu các giờ lệch xa mức thường lệ bằng cửa sổ đặt giữa, nên sai số lớn ở các giờ này phần nào là hiển nhiên. Lớn nhất là ngày 21/5/2018 lúc 13h: lưu lượng tụt đột ngột còn 2040 xe (nhiều khả năng do sự cố)
-mà mô hình chỉ ``thấy'' sau một giờ, nên sai hai lần: lúc tụt và lúc hồi lại. Nhiều sai số khác là các buổi tối muộn tháng 9/2018
-với 2700--3900 xe lúc 23h thay vì khoảng 1300 như thường lệ; dữ liệu không cho biết nguyên nhân.
-Một mô hình dự báo trước một giờ không thể lường trước các trường hợp này nếu không có dữ liệu sự cố hoặc sự kiện.
+Hình~\ref{fig:ts-importance} cho thấy hai giờ gần nhất và giờ trong ngày quan trọng nhất ở cả mùa đông lẫn mùa hè, vì xáo chúng làm MAE tăng
+650--850 xe/giờ. Kế đến là cùng giờ tuần trước. Thời tiết quan trọng gấp đôi vào mùa đông nhưng vẫn nhỏ, có thể vì ảnh hưởng của tuyết đã lộ ra
+qua số xe của giờ trước.
 
-\textbf{Dự báo trên dữ liệu mới.} Sau khi fit lại trên toàn bộ 22\,969 giờ dùng được, mô hình dự báo \textbf{567 xe} cho
-0h thứ Hai 01/10/2018, tiếp nối đà giảm của đêm Chủ nhật (954 xe lúc 23h). Mọi đầu vào của dòng này đều biết được tại thời điểm
-dự báo: lag và thời tiết lấy từ 23h Chủ nhật trở về trước, còn lịch và cờ ngày lễ biết trước.
+\textbf{Các lần sai lớn nhất.} 64\% trong 50 lần sai lớn nhất rơi vào các giờ outlier, dù các giờ này chỉ chiếm 3.1\% tập test. Con
+số này chỉ mang tính mô tả, vì cờ outlier vốn đánh dấu những giờ lệch xa mức thường lệ, tức những giờ khó dự báo.
+Hình~\ref{fig:ts-worst} là trường hợp lớn nhất. Lúc 13h ngày 21/5/2018, lưu lượng tụt đột ngột từ 4\,810 xuống 2\,040 xe, có thể do sự cố,
+trong khi mô hình vẫn dự báo 4\,771 xe. Đến 14h, mô hình mới thấy cú tụt qua $y_{t-1}$ và hạ dự báo xuống 2\,334 xe, nhưng lúc đó lưu lượng
+đã hồi lại 4\,224 xe. Vì vậy, mô hình sai nặng ở cả hai giờ. Không có dữ liệu sự cố, một mô hình chỉ nhìn số xe của giờ trước không thể đoán
+trước những trường hợp như vậy.
+
+\begin{figure}[H]
+\centering
+\figureplaceholder{timeseries/ts_worst_event.png}{Lần sai lớn nhất trên test, ngày 21/5/2018.}
+\caption{Mô hình chỉ thấy cú tụt từ 4\,810 xuống 2\,040 xe sau một giờ, nên sai nặng cả lúc tụt lẫn lúc hồi lại. Lưu lượng thực tế, dự
+báo của mô hình và cùng giờ tuần trước (đường chấm) từ 6h đến 20h ngày 21/5/2018, ngày có lần sai lớn nhất trên test.}
+\label{fig:ts-worst}
+\end{figure}
+
+\subsection{Mở rộng: dự báo xa hơn một giờ}
+\label{sec:ts-horizon}
+Cho tới đây, mô hình chỉ dự báo trước một giờ. Để biết nó còn dùng được khi dự báo xa hơn, chúng tôi tạo lại feature và fit lại mô hình với
+horizon $h \in \{1, 3, 6, 12, 24\}$, tức dự báo trước $h$ giờ. Mô hình giữ nguyên cấu hình HistGradientBoosting đã chọn, không tune lại, và
+được fit trên train + validation. Khi đó, mô hình chỉ được dùng thông tin có tại $t-h$. Chẳng hạn, với $h = 6$, giờ gần
+nhất mô hình biết được là $y_{t-6}$.
+
+\begin{table}[H]
+\centering
+\caption{MAE trên test (xe/giờ) theo horizon $h$. Naive dùng giá trị biết được gần nhất $y_{t-h}$, baseline tuần dùng $y_{t-168}$ nên không đổi theo $h$.}
+\label{tab:ts-horizon}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+$h$ (giờ) & Mô hình & Naive $y_{t-h}$ & Baseline tuần $y_{t-168}$ & Skill so với baseline tuần\\
+\midrule
+1 & \textbf{130.8} & 583.2 & 257.2 & +49.2\%\\
+3 & \textbf{159.6} & 1\,494.6 & 257.2 & +38.0\%\\
+6 & \textbf{165.2} & 2\,395.0 & 257.2 & +35.8\%\\
+12 & \textbf{168.9} & 3\,226.1 & 257.2 & +34.3\%\\
+24 & \textbf{173.8} & 512.0 & 257.2 & +32.5\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:ts-horizon} cho thấy sai số tăng nhanh khi $h$ đi từ 1 lên 3 giờ, từ 131 lên 160 xe/giờ, rồi gần như chững lại quanh 165--174
+xe/giờ. Lý do là thông tin từ các giờ gần nhất mất đi nhanh, còn phần do chu kỳ ngày và tuần quyết định thì vẫn còn. Ngược lại, naive
+$y_{t-h}$ sai rất nặng khi $h$ không chia hết cho 24, chẳng hạn 3\,226 xe/giờ ở $h = 12$, vì nó lấy giờ ban đêm để đoán giờ ban ngày. Ở
+$h = 24$, mô hình vẫn có sai số thấp hơn baseline tuần \textbf{32\%}, nên có thể dùng để lập kế hoạch cho ngày hôm sau.
 
 \section{Kết luận}
-\begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Hai chu kỳ lồng nhau chi phối chuỗi.} MSTL quy 79\% phương sai cho chu kỳ ngày và 15\% cho chu kỳ tuần,
-          so với 1\% cho xu hướng; giờ đông nhất gấp 15 lần giờ vắng nhất, còn tháng đông nhất chỉ hơn tháng vắng nhất 13\%.
-    \item \textbf{Giá trị quá khứ nhiều thông tin nhất là cùng giờ tuần trước} (ACF 0.94 ở lag 168) và giờ liền trước (0.91);
-          đây cũng là các đặc trưng quan trọng nhất của mô hình cuối cùng.
-    \item \textbf{Các ngày lễ không giống nhau}: trung bình $-26\%$, từ $-49\%$ (Lễ Tạ ơn) đến $+5\%$ (State Fair).
-          Danh sách ngày lễ lớn được chọn chỉ trên train; vào Quốc khánh 2018 (chưa thấy), mô hình chỉ sai 251 xe/giờ thay vì 1957.
-    \item \textbf{Thời tiết chỉ quan trọng khi cực đoan}: tuyết trung bình $-6.9\%$ và tuyết mức vừa $-21\%$ so với cùng thứ-cùng giờ,
-          mọi loại thời tiết khác trong khoảng $\pm 4\%$.
-    \item \textbf{Cần thống kê robust để phát hiện bất thường}: rolling median/MAD bắt được 14/14 giờ đóng đường,
-          rolling mean/std không bắt được giờ nào do hiệu ứng che lấp; các giờ bị đánh dấu chiếm 66\% các sai số lớn nhất trên test.
-    \item \textbf{Mô hình cây thắng, ARIMA là mốc tham chiếu vững}: HistGradientBoosting đã tinh chỉnh giảm 77\% MAE so với naive
-          trên test (MAE 131.2); SARIMAX với số hạng Fourier theo tuần và sai số AR(3) đạt MAE validation 208, vượt Ridge và mọi baseline.
-\end{enumerate}
+\label{sec:ts-conclusion}
+Chương này xây dựng mô hình dự báo số xe của giờ kế tiếp tại trạm ATR~301, chỉ dùng thông tin có tại cuối giờ trước. Các kết quả chính gồm:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Dữ liệu:} sau khi làm sạch, ta có một chuỗi liền mạch 24\,096 giờ, từ 01/2016 đến 09/2018.
+    \item \textbf{EDA:} giờ trong tuần giải thích 94\% phương sai, và số xe phụ thuộc mạnh vào các giờ vừa qua. Tuyết và ngày lễ lớn tuy hiếm
+          nhưng làm lưu lượng giảm mạnh (Bảng~\ref{tab:ts-shape}).
+    \item \textbf{Mô hình:} cách biểu diễn hình dạng tuần quan trọng hơn loại mô hình, vì Ridge với one-hot giờ trong tuần ngang các mô hình
+          cây.
+    \item \textbf{Kết quả:} HistGradientBoosting đã tune đạt MAE 130.8 xe/giờ trên test, thấp hơn baseline cùng giờ tuần trước 49\%. Mô hình
+          vẫn thấp hơn baseline này 32\% khi dự báo trước 24 giờ.
+\end{itemize}
 
 \section{Hạn chế và hướng phát triển}
+\label{sec:ts-limits}
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Dữ liệu:} chỉ một trạm đếm và một chiều đi (hướng tây); không có thông tin về sự cố, công trình hay sự kiện,
-          vốn là nguyên nhân của các sai số lớn nhất. Nhãn ngày lễ chỉ lấy từ chính tập dữ liệu.
-    \item \textbf{Phương pháp:} chỉ dự báo trước một giờ; thời tiết là thời tiết quan sát một giờ trước, không phải dự báo thời tiết.
-          Các giờ thiếu (4.2\%, phần lớn trong train) được điền bằng forward fill và chỉ dùng làm lag; giá trị điền
-          phẳng nên không bắt được đà tăng hoặc giảm của giờ cao điểm.
-    \item \textbf{Đánh giá:} chỉ một lần chia theo thời gian; giai đoạn test (hè 2018) không có tuyết và chỉ có ba ngày lễ,
-          nên hành vi mùa đông chỉ được đo trên validation. SARIMAX chỉ được so sánh trên validation vì tập test dành riêng cho
-          mô hình được chọn.
-    \item \textbf{Hướng phát triển:} tầm dự báo dài hơn (ví dụ trước 24 giờ, khi không còn $y_{t-1}$ và dự báo phải dựa vào lịch
-          và lag tuần), đánh giá rolling-origin trên nhiều cửa sổ test kể cả một cửa sổ mùa đông, và bổ sung dữ liệu sự cố hoặc
-          sự kiện để giải thích các sai số lớn nhất.
+    \item \textbf{Dữ liệu:} chỉ có một trạm, một chiều đi, và không có thông tin sự cố, vốn là nguyên nhân của các lần sai lớn nhất. Ngoài ra,
+          cột \texttt{snow\_1h} gần như không dùng được.
+    \item \textbf{Phương pháp:} thời tiết dùng ở đây là giá trị đã đo. Khi dự báo trước 24 giờ trong thực tế, ta chỉ có dự báo thời tiết, vốn
+          kém chính xác hơn. Bên cạnh đó, nhóm ngày lễ lớn được xác định từ chỉ 1--2 lần quan sát mỗi ngày lễ.
+    \item \textbf{Đánh giá:} ba mô hình đứng đầu ngang nhau về thống kê, và MAE trên test chỉ đại diện cho mùa hè.
+    \item \textbf{Hướng phát triển:} bổ sung dữ liệu sự cố và dự báo thời tiết, dự báo theo khoảng để nhà vận hành biết mức không chắc chắn,
+          và mở rộng sang nhiều trạm.
 \end{itemize}
 
 \section{Tài liệu tham khảo}
 \begin{itemize}[leftmargin=1.5cm]
     \item J. Hogue, \textit{Metro Interstate Traffic Volume}, UCI Machine Learning Repository, 2019. CC BY 4.0.
+    \item World Meteorological Organization (WMO), \textit{World Weather and Climate Extremes Archive}, mục lượng mưa lớn nhất trong 60 phút, \url{https://wmo.asu.edu}.
     \item K. Bandara, R. J. Hyndman, C. Bergmeir, \textit{MSTL: A Seasonal-Trend Decomposition Algorithm for Time Series with Multiple Seasonal Patterns}, 2021.
     \item X. Wang, K. Smith, R. J. Hyndman, \textit{Characteristic-Based Clustering for Time Series Data}, Data Mining and Knowledge Discovery 13 (2006) 335--364.
-    \item R. J. Hyndman, G. Athanasopoulos, \textit{Forecasting: Principles and Practice}, 3rd ed., OTexts, 2021 (dynamic harmonic regression, mục 10.5).
+    \item R. J. Hyndman, G. Athanasopoulos, \textit{Forecasting: Principles and Practice}, 3rd ed., OTexts, 2021 (dynamic harmonic regression ở mục 10.5, skill score ở mục 5.9).
     \item B. Iglewicz, D. C. Hoaglin, \textit{How to Detect and Handle Outliers}, ASQC Quality Press, 1993.
+    \item H. R. Künsch, \textit{The Jackknife and the Bootstrap for General Stationary Observations}, Annals of Statistics 17 (1989) 1217--1241.
     \item F. Pedregosa et al., \textit{Scikit-learn: Machine Learning in Python}, Journal of Machine Learning Research 12 (2011) 2825--2830.
     \item S. Seabold, J. Perktold, \textit{Statsmodels: Econometric and Statistical Modeling with Python}, Proc. 9th Python in Science Conference, 2010.
 \end{itemize}
+
 \fussy
