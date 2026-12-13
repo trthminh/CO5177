@@ -140,7 +140,7 @@ window.SITE_DATA = {
       ],
       owner: "Trương Thanh Minh",
       status: "done",
-      links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: "https://youtu.be/BEAFFN4C_YE" },
+      links: { notebook: "notebooks/timeseries.ipynb", report: "reports/timeseries-report.pdf", video: "https://youtu.be/XuQvQP40SX0" },
       results: [
         { model: "Seasonal naive (same hour last week)", metric: "Test MAE (vehicles/hour)", value: "257.2" },
         { model: "HistGradientBoosting (tuned), final", metric: "Test MAE (vehicles/hour)", value: "130.8" },
